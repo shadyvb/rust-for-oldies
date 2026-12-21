@@ -1,0 +1,80 @@
+{
+  "n": 14,
+  "blocks": [
+    {
+      "i": 0,
+      "lang": "toml",
+      "kind": "static",
+      "title": "Release profiles in Cargo.toml",
+      "sub": "The dev and release opt-level defaults, written out. In a real Cargo.toml you list only the settings you want to change.",
+      "code": "[profile.dev]\nopt-level = 0   # the default: fast compiles, slow code\n\n[profile.release]\nopt-level = 3   # the default for --release",
+      "out": ""
+    },
+    {
+      "i": 1,
+      "lang": "rust",
+      "kind": "static",
+      "title": "A doc comment with a tested example",
+      "sub": "/// comments become the crate's HTML docs, and the code under # Examples runs as a doc test with cargo test. It needs a library crate named my_crate, so it's shown static; the doc test passes.",
+      "code": "/// Adds one to the number given.\n///\n/// # Examples\n///\n/// ```\n/// let answer = my_crate::add_one(5);\n/// assert_eq!(6, answer);\n/// ```\npub fn add_one(x: i32) -> i32 {\n    x + 1\n}",
+      "out": ""
+    },
+    {
+      "i": 2,
+      "lang": "toml",
+      "kind": "static",
+      "title": "Workspace root Cargo.toml",
+      "sub": "The root manifest of a two-package workspace: no [package] section, just the member list and the resolver.",
+      "code": "# Cargo.toml at the root: no [package] section\n[workspace]\nresolver = \"3\"\nmembers = [\"adder\", \"add_one\"]",
+      "out": ""
+    },
+    {
+      "i": 3,
+      "lang": "toml",
+      "kind": "static",
+      "title": "A path dependency between members",
+      "sub": "adder depends on its sibling add_one by path, so cargo run -p adder builds both.",
+      "code": "# adder/Cargo.toml\n[dependencies]\nadd_one = { path = \"../add_one\" }   # or: cd adder && cargo add --path ../add_one",
+      "out": ""
+    }
+  ],
+  "quiz": [
+    {
+      "code": "mod shapes {\n    mod circle {\n        pub fn area(r: f64) -> f64 { 3.0 * r * r }\n    }\n    pub use circle::area;\n}\nprintln!(\"{}\", shapes::area(1.0));\nprintln!(\"{}\", shapes::circle::area(1.0));",
+      "opts": [
+        "Yes, it prints 3 twice",
+        "No: E0603, module `circle` is private; only the re-export is public",
+        "No: E0425, `area` isn't defined in `shapes`"
+      ],
+      "ok": 1,
+      "why": "`pub use` publishes `area` at `shapes::area`, but `circle` itself stays private, so the full path is rejected. That's how a crate offers a flat public API over private modules."
+    },
+    {
+      "code": "#[cfg(feature = \"json\")]\nfn to_json() -> String {\n    String::from(\"{}\")\n}\n\nfn main() {\n    println!(\"{}\", to_json());\n}",
+      "opts": [
+        "Yes, it prints {}",
+        "No: E0425, `to_json` doesn't exist unless the json feature is enabled",
+        "No: E0433, failed to resolve the `feature` attribute"
+      ],
+      "ok": 1,
+      "why": "`#[cfg(feature = \"json\")]` removes the function entirely when the feature is off, which is the default. Code that calls it must be behind the same cfg, or the feature must be enabled."
+    }
+  ],
+  "exercise": {
+    "title": "Exercise 14.1: a flat public API",
+    "intro": "Use pub use so callers reach the crate's types without knowing its module tree, while the checksum module stays private.",
+    "tasks": [
+      "MemoryStore is reachable at the crate root as crate::MemoryStore",
+      "The private checksum function is reachable as crate::crc, without making the checksum module public",
+      "A pub mod prelude re-exports both MemoryStore and crc"
+    ],
+    "starter": "pub mod storage {\n    pub mod backends {\n        pub mod memory {\n            pub struct MemoryStore {\n                items: Vec<String>,\n            }\n\n            impl MemoryStore {\n                pub fn new() -> Self {\n                    MemoryStore { items: Vec::new() }\n                }\n                pub fn put(&mut self, item: &str) {\n                    self.items.push(item.to_string());\n                }\n                pub fn len(&self) -> usize {\n                    self.items.len()\n                }\n            }\n        }\n    }\n\n    mod checksum {\n        pub fn checksum(data: &str) -> u32 {\n            data.bytes().map(u32::from).sum()\n        }\n    }\n}\n\n// Task 1: re-export MemoryStore here, at the crate root.\n\n// Task 2: make checksum reachable as crate::crc. Keep `mod checksum` private.\n\n// Task 3: add `pub mod prelude` that re-exports MemoryStore and crc.\n\nfn main() {}\n",
+    "tests": "\n#[cfg(test)]\nmod tests {\n    use super::*;\n\n    #[test]\n    fn task_1_store_at_root() {\n        let mut s = MemoryStore::new();\n        s.put(\"a\");\n        s.put(\"b\");\n        assert_eq!(s.len(), 2);\n    }\n\n    #[test]\n    fn task_2_crc_at_root() {\n        assert_eq!(crc(\"ab\"), 97 + 98);\n        assert_eq!(crc(\"\"), 0);\n    }\n\n    #[test]\n    fn task_3_prelude() {\n        let mut s = crate::prelude::MemoryStore::new();\n        s.put(\"x\");\n        assert_eq!(s.len(), 1);\n        assert_eq!(crate::prelude::crc(\"A\"), 65);\n    }\n}\n",
+    "solution": "pub mod storage {\n    pub mod backends {\n        pub mod memory {\n            pub struct MemoryStore {\n                items: Vec<String>,\n            }\n\n            impl MemoryStore {\n                pub fn new() -> Self {\n                    MemoryStore { items: Vec::new() }\n                }\n                pub fn put(&mut self, item: &str) {\n                    self.items.push(item.to_string());\n                }\n                pub fn len(&self) -> usize {\n                    self.items.len()\n                }\n            }\n        }\n    }\n\n    mod checksum {\n        pub fn checksum(data: &str) -> u32 {\n            data.bytes().map(u32::from).sum()\n        }\n    }\n\n    pub use checksum::checksum as crc;\n}\n\npub use storage::backends::memory::MemoryStore;\n\npub use storage::crc;\n\npub mod prelude {\n    pub use crate::{MemoryStore, crc};\n}\n\nfn main() {}\n",
+    "hints": [
+      "Task 1: a `pub use` at the top level with the full path, storage::backends::memory::MemoryStore.",
+      "Task 2: the crate root can't see inside storage's private module, but storage can. Re-export from inside storage first (pub use ... as crc), then once more at the root.",
+      "Task 3: inside the new module, `pub use crate::{...}` brings in what tasks 1 and 2 made public at the root."
+    ]
+  }
+}

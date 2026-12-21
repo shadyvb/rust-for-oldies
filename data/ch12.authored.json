@@ -1,0 +1,62 @@
+{
+  "n": 12,
+  "blocks": [
+    {
+      "i": 0,
+      "lang": "rust",
+      "kind": "static",
+      "title": "minigrep: src/main.rs",
+      "sub": "The binary half: parse the arguments into a Config, call run, and turn any error into a message on stderr and exit code 1. It needs lib.rs and a file to search, so it doesn't run on the page.",
+      "code": "// src/main.rs\nuse std::env;\nuse std::error::Error;\nuse std::fs;\nuse std::process;\n\nuse minigrep::{search, search_case_insensitive};\n\nfn main() {\n    let config = Config::build(env::args()).unwrap_or_else(|err| {\n        eprintln!(\"Problem parsing arguments: {err}\");\n        process::exit(1);\n    });\n\n    if let Err(e) = run(config) {\n        eprintln!(\"Application error: {e}\");\n        process::exit(1);\n    }\n}\n\npub struct Config {\n    pub query: String,\n    pub file_path: String,\n    pub ignore_case: bool,\n}\n\nimpl Config {\n    fn build(mut args: impl Iterator<Item = String>) -> Result<Config, &'static str> {\n        args.next(); // skip the program name\n\n        let query = match args.next() {\n            Some(arg) => arg,\n            None => return Err(\"Didn't get a query string\"),\n        };\n\n        let file_path = match args.next() {\n            Some(arg) => arg,\n            None => return Err(\"Didn't get a file path\"),\n        };\n\n        let ignore_case = env::var(\"IGNORE_CASE\").is_ok();\n\n        Ok(Config { query, file_path, ignore_case })\n    }\n}\n\nfn run(config: Config) -> Result<(), Box<dyn Error>> {\n    let contents = fs::read_to_string(config.file_path)?;\n\n    let results = if config.ignore_case {\n        search_case_insensitive(&config.query, &contents)\n    } else {\n        search(&config.query, &contents)\n    };\n\n    for line in results {\n        println!(\"{line}\");\n    }\n\n    Ok(())\n}",
+      "out": ""
+    },
+    {
+      "i": 1,
+      "lang": "rust",
+      "kind": "static",
+      "title": "minigrep: src/lib.rs",
+      "sub": "The library half: search and search_case_insensitive as iterator chains, with two unit tests. Run them locally with cargo test; both pass.",
+      "code": "// src/lib.rs\npub fn search<'a>(query: &str, contents: &'a str) -> Vec<&'a str> {\n    contents\n        .lines()\n        .filter(|line| line.contains(query))\n        .collect()\n}\n\npub fn search_case_insensitive<'a>(query: &str, contents: &'a str) -> Vec<&'a str> {\n    let query = query.to_lowercase();\n    contents\n        .lines()\n        .filter(|line| line.to_lowercase().contains(&query))\n        .collect()\n}\n\n#[cfg(test)]\nmod tests {\n    use super::*;\n\n    #[test]\n    fn case_sensitive() {\n        let query = \"duct\";\n        let contents = \"\\\nRust:\nsafe, fast, productive.\nPick three.\nDuct tape.\";\n        assert_eq!(vec![\"safe, fast, productive.\"], search(query, contents));\n    }\n\n    #[test]\n    fn case_insensitive() {\n        let query = \"rUsT\";\n        let contents = \"\\\nRust:\nsafe, fast, productive.\nPick three.\nTrust me.\";\n        assert_eq!(vec![\"Rust:\", \"Trust me.\"], search_case_insensitive(query, contents));\n    }\n}",
+      "out": ""
+    }
+  ],
+  "quiz": [
+    {
+      "code": "fn search<'a>(q: &str, text: &'a str) -> Vec<&'a str> { text.lines().filter(|l| l.contains(q)).collect() }\nlet text = String::from(\"safe\\nfast\");\nlet hits;\n{\n    let q = String::from(\"fa\");\n    hits = search(&q, &text);\n}\nprintln!(\"{hits:?}\");",
+      "opts": [
+        "Yes, it prints [\"fast\"]",
+        "No: E0597, `q` does not live long enough",
+        "No: E0106, missing lifetime specifier"
+      ],
+      "ok": 0,
+      "why": "The signature ties the result to `text` only ('a), not to the query. Dropping `q` early is fine because `hits` borrows nothing from it."
+    },
+    {
+      "code": "let n: u32 = \"42x\".parse().unwrap_or_else(|e| {\n    eprintln!(\"bad number: {e}\");\n    std::process::exit(1);\n});\nprintln!(\"{n}\");",
+      "opts": [
+        "Yes; at runtime it prints the error to stderr and exits with status 1",
+        "No: E0308, the closure returns () instead of u32",
+        "No: E0282, type annotations needed for parse"
+      ],
+      "ok": 0,
+      "why": "`process::exit` returns `!` (it never returns), and `!` coerces to any type, so the closure satisfies `u32`. This is the same pattern minigrep's main uses with `Config::build`."
+    }
+  ],
+  "exercise": {
+    "title": "Exercise 12.1: a sturdier minigrep",
+    "intro": "Make Config::build return errors instead of panicking, add a --count flag, and add line numbers to search results.",
+    "tasks": [
+      "Config::build returns Err(\"missing query\") or Err(\"missing file path\") instead of panicking",
+      "Config::build sets count to true when a third argument is --count",
+      "search_numbered returns (line number, line) pairs for matching lines, counting from 1"
+    ],
+    "starter": "pub struct Config {\n    pub query: String,\n    pub file_path: String,\n    pub count: bool,\n}\n\nimpl Config {\n    pub fn build(mut args: impl Iterator<Item = String>) -> Result<Config, &'static str> {\n        args.next(); // skip the program name\n\n        // Task 1: return Err(\"missing query\") or Err(\"missing file path\")\n        // instead of panicking when an argument is missing.\n        let query = args.next().unwrap();\n        let file_path = args.next().unwrap();\n\n        // Task 2: count is true only when the next argument is \"--count\".\n        let count = false;\n\n        Ok(Config { query, file_path, count })\n    }\n}\n\n// Task 3: return each matching line with its line number, starting at 1.\npub fn search_numbered<'a>(query: &str, contents: &'a str) -> Vec<(usize, &'a str)> {\n    todo!()\n}\n\nfn main() {}\n",
+    "tests": "\n#[cfg(test)]\nmod tests {\n    use super::*;\n\n    fn args(list: &[&str]) -> impl Iterator<Item = String> {\n        list.iter().map(|s| s.to_string()).collect::<Vec<_>>().into_iter()\n    }\n\n    #[test]\n    fn task_1_missing_query() {\n        assert_eq!(Config::build(args(&[\"minigrep\"])).err(), Some(\"missing query\"));\n    }\n\n    #[test]\n    fn task_1_missing_file_path() {\n        assert_eq!(Config::build(args(&[\"minigrep\", \"to\"])).err(), Some(\"missing file path\"));\n    }\n\n    #[test]\n    fn task_2_count_flag() {\n        let c = Config::build(args(&[\"minigrep\", \"to\", \"poem.txt\", \"--count\"])).unwrap();\n        assert!(c.count);\n        assert_eq!(c.query, \"to\");\n        assert_eq!(c.file_path, \"poem.txt\");\n    }\n\n    #[test]\n    fn task_2_no_flag() {\n        assert!(!Config::build(args(&[\"minigrep\", \"to\", \"poem.txt\"])).unwrap().count);\n        assert!(!Config::build(args(&[\"minigrep\", \"to\", \"poem.txt\", \"-v\"])).unwrap().count);\n    }\n\n    #[test]\n    fn task_3_numbered() {\n        let text = \"Rust:\\nsafe, fast\\nPick three.\\nfast food\";\n        assert_eq!(search_numbered(\"fast\", text), vec![(2, \"safe, fast\"), (4, \"fast food\")]);\n        assert!(search_numbered(\"slow\", text).is_empty());\n    }\n}\n",
+    "solution": "pub struct Config {\n    pub query: String,\n    pub file_path: String,\n    pub count: bool,\n}\n\nimpl Config {\n    pub fn build(mut args: impl Iterator<Item = String>) -> Result<Config, &'static str> {\n        args.next(); // skip the program name\n\n        let query = args.next().ok_or(\"missing query\")?;\n        let file_path = args.next().ok_or(\"missing file path\")?;\n\n        let count = args.next().as_deref() == Some(\"--count\");\n\n        Ok(Config { query, file_path, count })\n    }\n}\n\npub fn search_numbered<'a>(query: &str, contents: &'a str) -> Vec<(usize, &'a str)> {\n    contents\n        .lines()\n        .enumerate()\n        .filter(|(_, line)| line.contains(query))\n        .map(|(i, line)| (i + 1, line))\n        .collect()\n}\n\nfn main() {}\n",
+    "hints": [
+      "Task 1: Option has a method that turns None into an Err of your choosing; combine it with ? to return early.",
+      "Task 2: args.next() gives Option<String>. Compare it with Some(...), or use .as_deref() to compare against a &str.",
+      "Task 3: .lines().enumerate() gives (index, line) pairs starting at 0. Filter, then map the index to index + 1."
+    ]
+  }
+}

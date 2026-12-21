@@ -1,0 +1,73 @@
+{
+  "n": 8,
+  "blocks": [
+    {
+      "i": 0,
+      "lang": "rust",
+      "kind": "run",
+      "title": "Creating, reading and updating a Vec",
+      "sub": "Builds vectors with Vec::new and vec!, reads by index and with get, then adds 50 to each element through a mutable reference and prints them.",
+      "code": "# fn main() {\nlet mut v: Vec<i32> = Vec::new();\nv.push(5);\n\nlet v2 = vec![1, 2, 3, 4, 5];   // the vec! macro, like an array literal\nlet third: &i32 = &v2[2];       // panics if out of bounds\nlet maybe: Option<&i32> = v2.get(100); // None if out of bounds\n\nlet mut v3 = vec![100, 32, 57];\nfor i in &mut v3 {\n    *i += 50;                    // write through the reference\n}\nfor i in &v3 {\n    println!(\"{i}\");\n}\n# println!(\"v = {v:?}, third = {third}, maybe = {maybe:?}\");\n# }",
+      "out": "150\n82\n107\nv = [5], third = 3, maybe = None\n"
+    },
+    {
+      "i": 1,
+      "lang": "rust",
+      "kind": "run",
+      "title": "Bytes versus characters in a UTF-8 string",
+      "sub": "The same Cyrillic string measured in bytes and in characters, plus a byte-range slice. A hidden line prints the results.",
+      "code": "# fn main() {\nlet hello = \"Здравствуйте\";\nhello.len();            // 24: bytes, like PHP strlen()\nhello.chars().count();  // 12: Unicode scalar values, like mb_strlen()\n&hello[0..4];           // \"Зд\": a byte range; panics if it splits a character\nfor c in hello.chars() {}\n# println!(\"len = {}, chars = {}, first 4 bytes = {}\", hello.len(), hello.chars().count(), &hello[0..4]);\n# }",
+      "out": "len = 24, chars = 12, first 4 bytes = Зд\n"
+    },
+    {
+      "i": 2,
+      "lang": "rust",
+      "kind": "run",
+      "title": "HashMap basics and a word count",
+      "sub": "Inserts and reads scores, then counts words with the entry API. The hidden driver sorts the counts before printing, because map order changes between runs.",
+      "code": "# fn main() {\nuse std::collections::HashMap;\n\nlet mut scores = HashMap::new();\nscores.insert(String::from(\"Blue\"), 10);   // the String key moves into the map\nscores.insert(String::from(\"Yellow\"), 50);\nlet blue = scores.get(\"Blue\").copied().unwrap_or(0); // get returns Option<&i32>\n\n// Word count with the entry API\nlet text = \"hello world wonderful world\";\nlet mut map = HashMap::new();\nfor word in text.split_whitespace() {\n    *map.entry(word).or_insert(0) += 1;\n}\n# println!(\"blue = {blue}\");\n# let mut counts: Vec<_> = map.into_iter().collect();\n# counts.sort();\n# println!(\"{counts:?}\");\n# }",
+      "out": "blue = 10\n[(\"hello\", 1), (\"wonderful\", 1), (\"world\", 2)]\n"
+    }
+  ],
+  "quiz": [
+    {
+      "code": "let v = vec![10, 20, 30];\nlet i: i32 = 1;\nprintln!(\"{}\", v[i]);",
+      "opts": [
+        "Yes, it prints 20",
+        "No: E0277, the type `[{integer}]` cannot be indexed by `i32`",
+        "No: E0308, mismatched types: expected `usize`, found `i32`"
+      ],
+      "ok": 1,
+      "why": "Indexing is implemented only for `usize`, and Rust never converts integer types implicitly. Keep positions as `usize`, or convert with `usize::try_from(i)`."
+    },
+    {
+      "code": "use std::collections::HashMap;\n\nlet mut ages = HashMap::new();\nages.insert(String::from(\"ann\"), 41);\nprintln!(\"{:?}\", ages.get(\"ann\"));",
+      "opts": [
+        "Yes, it prints Some(41)",
+        "No: E0308, expected `&String`, found `&str`",
+        "No: E0382, the key was moved into the map"
+      ],
+      "ok": 0,
+      "why": "`HashMap::get` accepts any borrowed form of the key (`String` borrows as `str`), so a `&str` works for `String` keys. It returns `Option<&i32>`, hence `Some(41)`. `Vec::contains` has no such flexibility."
+    }
+  ],
+  "exercise": {
+    "title": "Exercise 8.1: a small text report",
+    "intro": "Fill in four helpers using Vec, String and HashMap; each one replaces a PHP array or string function.",
+    "tasks": [
+      "`word_counts` counts lower-cased words, splitting on whitespace",
+      "`initials` returns the upper-cased first character of each name",
+      "`unique_sorted` returns the distinct numbers in ascending order",
+      "`top_word` returns the most frequent word; ties go to the word that sorts first"
+    ],
+    "starter": "use std::collections::HashMap;\n\n// Task 1: \"The cat the\" -> {\"the\": 2, \"cat\": 1}\npub fn word_counts(text: &str) -> HashMap<String, usize> {\n    todo!()\n}\n\n// Task 2: [\"élodie\", \"zoë\"] -> \"ÉZ\" (characters, not bytes)\npub fn initials(names: &[&str]) -> String {\n    todo!()\n}\n\n// Task 3: [3, 1, 3, 2, 1] -> [1, 2, 3]\npub fn unique_sorted(mut v: Vec<i32>) -> Vec<i32> {\n    todo!()\n}\n\n// Task 4: the most frequent word and its count; None if the map is empty\npub fn top_word(counts: &HashMap<String, usize>) -> Option<(String, usize)> {\n    todo!()\n}\n",
+    "tests": "\n#[cfg(test)]\nmod tests {\n    use super::*;\n\n    #[test]\n    fn task_1_counts_words() {\n        let c = word_counts(\"The cat  the\\nDOG the\");\n        assert_eq!(c.get(\"the\"), Some(&3));\n        assert_eq!(c.get(\"cat\"), Some(&1));\n        assert_eq!(c.get(\"dog\"), Some(&1));\n        assert_eq!(c.len(), 3);\n        assert!(word_counts(\"\").is_empty());\n    }\n\n    #[test]\n    fn task_2_initials_are_characters() {\n        assert_eq!(initials(&[\"élodie\", \"zoë\"]), \"ÉZ\");\n        assert_eq!(initials(&[\"ada\", \"grace\", \"linus\"]), \"AGL\");\n        assert_eq!(initials(&[]), \"\");\n    }\n\n    #[test]\n    fn task_3_unique_sorted() {\n        assert_eq!(unique_sorted(vec![3, 1, 3, 2, 1]), vec![1, 2, 3]);\n        assert_eq!(unique_sorted(vec![1, 2, 1, 1, 3]), vec![1, 2, 3]);\n        assert_eq!(unique_sorted(vec![]), Vec::<i32>::new());\n    }\n\n    #[test]\n    fn task_4_top_word() {\n        let c = word_counts(\"b a b a c\");\n        assert_eq!(top_word(&c), Some((String::from(\"a\"), 2)));\n        let c = word_counts(\"x y y\");\n        assert_eq!(top_word(&c), Some((String::from(\"y\"), 2)));\n        assert_eq!(top_word(&HashMap::new()), None);\n    }\n}\n",
+    "solution": "use std::collections::HashMap;\n\npub fn word_counts(text: &str) -> HashMap<String, usize> {\n    let mut counts = HashMap::new();\n    for word in text.split_whitespace() {\n        *counts.entry(word.to_lowercase()).or_insert(0) += 1;\n    }\n    counts\n}\n\npub fn initials(names: &[&str]) -> String {\n    let mut out = String::new();\n    for name in names {\n        if let Some(c) = name.chars().next() {\n            out.extend(c.to_uppercase());\n        }\n    }\n    out\n}\n\npub fn unique_sorted(mut v: Vec<i32>) -> Vec<i32> {\n    v.sort();\n    v.dedup();\n    v\n}\n\npub fn top_word(counts: &HashMap<String, usize>) -> Option<(String, usize)> {\n    let mut best: Option<(String, usize)> = None;\n    for (word, &n) in counts {\n        let better = match &best {\n            None => true,\n            Some((w, m)) => n > *m || (n == *m && word < w),\n        };\n        if better {\n            best = Some((word.clone(), n));\n        }\n    }\n    best\n}\n",
+    "hints": [
+      "Task 1: loop over `split_whitespace()` and use `entry(...).or_insert(0)`; the key has to be an owned, lower-cased `String`.",
+      "Task 2: `name.chars().next()` gives the first character as an `Option<char>`; `char::to_uppercase` returns an iterator, which `String::extend` accepts.",
+      "Task 3: `dedup` only removes neighbours, so do something to the vector first.",
+      "Task 4: map iteration order is random, so keep the best pair seen so far and compare both the count and the word."
+    ]
+  }
+}

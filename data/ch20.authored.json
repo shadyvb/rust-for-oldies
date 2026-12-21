@@ -1,0 +1,62 @@
+{
+  "n": 20,
+  "blocks": [
+    {
+      "i": 0,
+      "lang": "rust",
+      "kind": "run",
+      "title": "Raw pointers and a C function",
+      "sub": "Making raw pointers is safe; dereferencing them and calling C's abs need unsafe. The hidden driver calls abs to show it links.",
+      "out": "r1 is: 5\nnum is now: 6\nabs(-3) from C is: 3",
+      "code": "# fn main() {\nlet mut num = 5;\nlet r1 = &raw const num;   // creating raw pointers is safe\nlet r2 = &raw mut num;\nunsafe {\n    println!(\"r1 is: {}\", *r1);   // dereferencing them isn't\n    *r2 = 6;\n}\n\nunsafe extern \"C\" {               // edition 2024: extern blocks must be marked unsafe\n    fn abs(input: i32) -> i32;\n}\n# println!(\"num is now: {num}\");\n# println!(\"abs(-3) from C is: {}\", unsafe { abs(-3) });\n# }"
+    },
+    {
+      "i": 1,
+      "lang": "rust",
+      "kind": "run",
+      "title": "A simplified vec! with macro_rules!",
+      "sub": "The pattern matches any number of comma-separated expressions and expands to one push per item.",
+      "out": "[1, 2, 3]\n[]",
+      "code": "# fn main() {\nmacro_rules! my_vec {\n    ( $( $x:expr ),* ) => {\n        {\n            let mut temp_vec = Vec::new();\n            $( temp_vec.push($x); )*\n            temp_vec\n        }\n    };\n}\n# let v = my_vec![1, 2, 3];\n# println!(\"{v:?}\");\n# let empty: Vec<i32> = my_vec![];\n# println!(\"{empty:?}\");\n# }"
+    }
+  ],
+  "quiz": [
+    {
+      "code": "std::env::set_var(\"MODE\", \"dev\");\nprintln!(\"{}\", std::env::var(\"MODE\").unwrap());",
+      "opts": [
+        "Yes, and it prints dev",
+        "No: E0133, call to unsafe function `set_var` requires an unsafe block",
+        "No: E0425, cannot find function `set_var` in module `env`"
+      ],
+      "ok": 1,
+      "why": "In edition 2024 set_var is unsafe, because changing the environment while another thread reads it is undefined behaviour on most platforms."
+    },
+    {
+      "code": "use std::ops::Add;\n#[derive(Debug)]\nstruct Money(u32);\nimpl Add for Money { type Output = Money; fn add(self, o: Money) -> Money { Money(self.0 + o.0) } }\nlet a = Money(5);\nlet b = Money(7);\nlet c = a + b;\nprintln!(\"{a:?} {c:?}\");",
+      "opts": [
+        "Yes, and it prints Money(5) Money(12)",
+        "No: E0382, borrow of moved value: `a`",
+        "No: E0369, cannot add `Money` to `Money`"
+      ],
+      "ok": 1,
+      "why": "add takes self by value, so a + b moves both operands. Derive Clone and Copy for a small type like this, or implement Add for &Money."
+    }
+  ],
+  "exercise": {
+    "title": "Exercise 20.1: operators, a newtype and a macro",
+    "intro": "Overload + for a unit type, use a newtype to implement Display for a Vec, and finish a declarative macro.",
+    "tasks": [
+      "Meters supports + through std::ops::Add",
+      "Tags (a newtype over Vec<String>) implements Display as [a, b]",
+      "sum! accepts any number of comma-separated expressions"
+    ],
+    "starter": "use std::fmt;\nuse std::ops::Add;\n\n#[derive(Debug, Clone, Copy, PartialEq)]\npub struct Meters(pub f64);\n\n// Task 1: implement Add for Meters, so Meters(2.0) + Meters(0.5) == Meters(2.5).\n\npub struct Tags(pub Vec<String>);\n\n// Task 2: implement fmt::Display for Tags, printing the tags joined\n// with \", \" inside square brackets: [rust, async]. Empty is [].\n\n// Task 3: make sum! add any number of expressions: sum!() is 0,\n// sum!(4) is 4, sum!(1, 2, 3) is 6.\nmacro_rules! sum {\n    () => {\n        0\n    };\n}\n",
+    "tests": "\n#[cfg(test)]\nmod tests {\n    use super::*;\n\n    #[test]\n    fn task_1_add_meters() {\n        assert_eq!(Meters(2.0) + Meters(0.5), Meters(2.5));\n        let a = Meters(1.0);\n        let b = a + a; // Copy, so a is still usable\n        assert_eq!(b + a, Meters(3.0));\n    }\n\n    #[test]\n    fn task_2_display_tags() {\n        let t = Tags(vec![\"rust\".to_string(), \"async\".to_string()]);\n        assert_eq!(t.to_string(), \"[rust, async]\");\n        assert_eq!(Tags(vec![]).to_string(), \"[]\");\n    }\n\n    #[test]\n    fn task_3_sum_macro() {\n        assert_eq!(sum!(), 0);\n        assert_eq!(sum!(4), 4);\n        assert_eq!(sum!(1, 2, 3), 6);\n        let x = 10;\n        assert_eq!(sum!(x, x * 2), 30);\n    }\n}\n",
+    "solution": "use std::fmt;\nuse std::ops::Add;\n\n#[derive(Debug, Clone, Copy, PartialEq)]\npub struct Meters(pub f64);\n\nimpl Add for Meters {\n    type Output = Meters;\n    fn add(self, other: Meters) -> Meters {\n        Meters(self.0 + other.0)\n    }\n}\n\npub struct Tags(pub Vec<String>);\n\nimpl fmt::Display for Tags {\n    fn fmt(&self, f: &mut fmt::Formatter) -> fmt::Result {\n        write!(f, \"[{}]\", self.0.join(\", \"))\n    }\n}\n\nmacro_rules! sum {\n    () => {\n        0\n    };\n    ( $( $x:expr ),+ ) => {\n        0 $( + $x )+\n    };\n}\n",
+    "hints": [
+      "Task 1: Add has an associated type Output and a method add(self, other: Self) -> Self::Output. Meters is Copy, so taking self by value is fine.",
+      "Task 2: implement fn fmt(&self, f: &mut fmt::Formatter) -> fmt::Result and use write!(f, ...). Vec<String> has a join method.",
+      "Task 3: add a second arm that matches $( $x:expr ),+ and repeats + $x for each item; starting the expansion from 0 keeps it a valid expression."
+    ]
+  }
+}

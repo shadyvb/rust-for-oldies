@@ -1,0 +1,91 @@
+{
+  "n": 13,
+  "blocks": [
+    {
+      "i": 0,
+      "lang": "rust",
+      "kind": "run",
+      "title": "Three ways a closure captures",
+      "sub": "One closure borrows list, one borrows it mutably, and the thread's move closure takes ownership. It prints the list from the borrowing closure, then from the thread after the push.",
+      "code": "# use std::thread;\n# fn main() {\nlet add_one = |x: i32| x + 1;                 // types usually inferred\n\nlet mut list = vec![1, 2, 3];\nlet only_borrows = || println!(\"{list:?}\");   // captures &list\nonly_borrows();\nlet mut borrows_mutably = || list.push(7);    // captures &mut list\nborrows_mutably();\n\nthread::spawn(move || println!(\"{list:?}\"))   // `move` takes ownership of list\n    .join()\n    .unwrap();\n# println!(\"add_one(41) = {}\", add_one(41));\n# }",
+      "out": "[1, 2, 3]\n[1, 2, 3, 7]\nadd_one(41) = 42"
+    },
+    {
+      "i": 1,
+      "lang": "rust",
+      "kind": "run",
+      "title": "Taking and returning closures",
+      "sub": "A generic Fn parameter, a closure returned as impl Fn, and a boxed closure behind dyn Fn. Hidden lines call each one.",
+      "code": "# fn main() {\nfn apply<F: Fn(i32) -> i32>(f: F, x: i32) -> i32 { f(x) }\nfn make_adder(n: i32) -> impl Fn(i32) -> i32 { move |x| x + n }   // return a closure\nfn boxed() -> Box<dyn Fn(i32) -> i32> { Box::new(|x| x * 2) }      // when the type must be named or varies\n# println!(\"apply(|x| x * 10, 4) = {}\", apply(|x| x * 10, 4));\n# let add5 = make_adder(5);\n# println!(\"make_adder(5)(3) = {}\", add5(3));\n# println!(\"boxed()(7) = {}\", boxed()(7));\n# }",
+      "out": "apply(|x| x * 10, 4) = 40\nmake_adder(5)(3) = 8\nboxed()(7) = 14"
+    },
+    {
+      "i": 2,
+      "lang": "rust",
+      "kind": "run",
+      "title": "The Iterator trait, simplified",
+      "sub": "The heart of std's Iterator: one associated type and one required method. Hidden lines implement this local copy for a countdown and drive it.",
+      "code": "# fn main() {\npub trait Iterator {\n    type Item;\n    fn next(&mut self) -> Option<Self::Item>;\n    // plus dozens of provided methods built on next()\n}\n# struct Countdown(u32);\n# impl Iterator for Countdown {\n#     type Item = u32;\n#     fn next(&mut self) -> Option<u32> {\n#         if self.0 == 0 {\n#             return None;\n#         }\n#         self.0 -= 1;\n#         Some(self.0 + 1)\n#     }\n# }\n# let mut c = Countdown(3);\n# while let Some(n) = c.next() {\n#     println!(\"{n}\");\n# }\n# }",
+      "out": "3\n2\n1"
+    },
+    {
+      "i": 3,
+      "lang": "rust",
+      "kind": "run",
+      "title": "collect builds the type you ask for",
+      "sub": "The same collect call produces a Vec, a HashMap and a Result<Vec, _>. The last one stops at \"x\" and returns the parse error.",
+      "code": "# use std::collections::HashMap;\n# fn main() {\n# let v1 = vec![1, 2, 3];\n# let words = vec![\"apple\", \"kiwi\"];\nlet v2: Vec<i32> = v1.iter().map(|x| x + 1).collect();\nlet lens: HashMap<&str, usize> = words.iter().map(|w| (*w, w.len())).collect();\nlet parsed: Result<Vec<i32>, _> = [\"1\", \"2\", \"x\"].iter().map(|s| s.parse::<i32>()).collect();\n// parsed is Err: collecting into Result stops at the first error\n# println!(\"v2 = {v2:?}\");\n# let mut lens: Vec<_> = lens.into_iter().collect(); // HashMap order is random; sort for a stable printout\n# lens.sort();\n# println!(\"lens = {lens:?}\");\n# println!(\"parsed = {parsed:?}\");\n# }",
+      "out": "v2 = [2, 3, 4]\nlens = [(\"apple\", 5), (\"kiwi\", 4)]\nparsed = Err(ParseIntError { kind: InvalidDigit })"
+    },
+    {
+      "i": 4,
+      "lang": "rust",
+      "kind": "run",
+      "title": "A custom iterator in a chain",
+      "sub": "Implement next for Counter and every adapter comes free: zip, skip, map, filter and sum. Prints 18.",
+      "code": "# fn main() {\nstruct Counter { count: u32 }\n\nimpl Iterator for Counter {\n    type Item = u32;\n    fn next(&mut self) -> Option<Self::Item> {\n        if self.count < 5 {\n            self.count += 1;\n            Some(self.count)\n        } else {\n            None\n        }\n    }\n}\n\nlet sum: u32 = Counter { count: 0 }\n    .zip(Counter { count: 0 }.skip(1))\n    .map(|(a, b)| a * b)\n    .filter(|x| x % 3 == 0)\n    .sum(); // 18\n# println!(\"{sum}\");\n# }",
+      "out": "18"
+    }
+  ],
+  "quiz": [
+    {
+      "code": "let name = String::from(\"Ada\");\nlet greet = move || println!(\"hi {name}\");\ngreet();\ngreet();\nprintln!(\"{name}\");",
+      "opts": [
+        "Yes, it prints \"hi Ada\" twice, then \"Ada\"",
+        "No: E0382, `name` was moved into the closure",
+        "No: E0525, greet is FnOnce, so it can't be called twice"
+      ],
+      "ok": 1,
+      "why": "`move` puts `name` inside the closure, so the last line uses a moved value. Calling greet twice is fine: it only reads what it owns, so it's Fn, not FnOnce."
+    },
+    {
+      "code": "let v = vec![1, 2, 3];\nlet doubled = v.iter().map(|x| x * 2).collect();\nprintln!(\"{doubled:?}\");",
+      "opts": [
+        "Yes, it prints [2, 4, 6]",
+        "No: E0283, type annotations needed: collect can build many types",
+        "No: E0599, Map has no method collect"
+      ],
+      "ok": 1,
+      "why": "collect is generic over its return type, and nothing here says which collection to build. Write `let doubled: Vec<i32>` or `.collect::<Vec<_>>()`."
+    }
+  ],
+  "exercise": {
+    "title": "Exercise 13.1: chains, closures and your own iterator",
+    "intro": "Replace the loops and stubs with iterator chains, fix a closure that forgets its state, and finish a small iterator.",
+    "tasks": [
+      "total_len adds up the lengths of all words with an iterator chain",
+      "parse_all returns every number, or the first parse error",
+      "make_counter returns a closure that yields 1, 2, 3... on successive calls",
+      "Evens yields the even numbers from 0 up to (not including) limit"
+    ],
+    "starter": "use std::num::ParseIntError;\n\n// Task 1: sum the lengths of the words.\npub fn total_len(words: &[&str]) -> usize {\n    todo!()\n}\n\n// Task 2: parse every item; stop at the first error.\npub fn parse_all(items: &[&str]) -> Result<Vec<i32>, ParseIntError> {\n    todo!()\n}\n\n// Task 3: each call should return the next number: 1, then 2, then 3...\npub fn make_counter() -> impl FnMut() -> u32 {\n    let count = 0;\n    move || count\n}\n\n// Task 4: yield 0, 2, 4... while the number is below limit.\npub struct Evens {\n    next: u32,\n    limit: u32,\n}\n\nimpl Iterator for Evens {\n    type Item = u32;\n    fn next(&mut self) -> Option<u32> {\n        None\n    }\n}\n\nfn main() {}\n",
+    "tests": "\n#[cfg(test)]\nmod tests {\n    use super::*;\n\n    #[test]\n    fn task_1_total_len() {\n        assert_eq!(total_len(&[\"apple\", \"kiwi\", \"\"]), 9);\n        assert_eq!(total_len(&[]), 0);\n    }\n\n    #[test]\n    fn task_2_all_good() {\n        assert_eq!(parse_all(&[\"1\", \"-2\", \"30\"]), Ok(vec![1, -2, 30]));\n    }\n\n    #[test]\n    fn task_2_first_error() {\n        assert!(parse_all(&[\"1\", \"x\", \"3\"]).is_err());\n    }\n\n    #[test]\n    fn task_3_counter() {\n        let mut next = make_counter();\n        assert_eq!(next(), 1);\n        assert_eq!(next(), 2);\n        assert_eq!(next(), 3);\n        let mut other = make_counter();\n        assert_eq!(other(), 1);\n    }\n\n    #[test]\n    fn task_4_evens() {\n        let v: Vec<u32> = Evens { next: 0, limit: 9 }.collect();\n        assert_eq!(v, vec![0, 2, 4, 6, 8]);\n        assert_eq!(Evens { next: 0, limit: 0 }.count(), 0);\n        assert_eq!(Evens { next: 0, limit: 100 }.sum::<u32>(), 2450);\n    }\n}\n",
+    "solution": "use std::num::ParseIntError;\n\npub fn total_len(words: &[&str]) -> usize {\n    words.iter().map(|w| w.len()).sum()\n}\n\npub fn parse_all(items: &[&str]) -> Result<Vec<i32>, ParseIntError> {\n    items.iter().map(|s| s.parse::<i32>()).collect()\n}\n\npub fn make_counter() -> impl FnMut() -> u32 {\n    let mut count = 0;\n    move || {\n        count += 1;\n        count\n    }\n}\n\npub struct Evens {\n    next: u32,\n    limit: u32,\n}\n\nimpl Iterator for Evens {\n    type Item = u32;\n    fn next(&mut self) -> Option<u32> {\n        if self.next >= self.limit {\n            return None;\n        }\n        let n = self.next;\n        self.next += 2;\n        Some(n)\n    }\n}\n\nfn main() {}\n",
+    "hints": [
+      "Task 1: map each word to its length, then consume the chain with a method that adds numbers up.",
+      "Task 2: collect can build a Result<Vec<_>, _> directly from an iterator of Results.",
+      "Task 3: the closure owns its own copy of count. Make it mutable and increase it inside the closure before returning it.",
+      "Task 4: remember the current value, advance self.next by 2, and return None once you've reached limit."
+    ]
+  }
+}

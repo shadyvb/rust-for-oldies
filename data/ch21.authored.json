@@ -1,0 +1,62 @@
+{
+  "n": 21,
+  "blocks": [
+    {
+      "i": 0,
+      "lang": "rust",
+      "kind": "static",
+      "title": "src/main.rs: the server",
+      "sub": "Accepts two connections on 127.0.0.1:7878 and hands each to the pool. Shown, not run here: it needs a socket and the hello crate's lib.rs.",
+      "code": "// src/main.rs\nuse hello::ThreadPool;\nuse std::{\n    fs,\n    io::{BufReader, prelude::*},\n    net::{TcpListener, TcpStream},\n    thread,\n    time::Duration,\n};\n\nfn main() {\n    let listener = TcpListener::bind(\"127.0.0.1:7878\").unwrap();\n    let pool = ThreadPool::new(4);\n\n    for stream in listener.incoming().take(2) {\n        let stream = stream.unwrap();\n\n        pool.execute(|| {\n            handle_connection(stream);\n        });\n    }\n\n    println!(\"Shutting down.\");\n} // pool is dropped here, which runs the graceful shutdown\n\nfn handle_connection(mut stream: TcpStream) {\n    let buf_reader = BufReader::new(&stream);\n    let request_line = buf_reader.lines().next().unwrap().unwrap();\n\n    let (status_line, filename) = match &request_line[..] {\n        \"GET / HTTP/1.1\" => (\"HTTP/1.1 200 OK\", \"hello.html\"),\n        \"GET /sleep HTTP/1.1\" => {\n            thread::sleep(Duration::from_secs(5));\n            (\"HTTP/1.1 200 OK\", \"hello.html\")\n        }\n        _ => (\"HTTP/1.1 404 NOT FOUND\", \"404.html\"),\n    };\n\n    let contents = fs::read_to_string(filename).unwrap();\n    let length = contents.len();\n\n    let response = format!(\"{status_line}\\r\\nContent-Length: {length}\\r\\n\\r\\n{contents}\");\n\n    stream.write_all(response.as_bytes()).unwrap();\n}",
+      "out": ""
+    },
+    {
+      "i": 1,
+      "lang": "rust",
+      "kind": "static",
+      "title": "src/lib.rs: the thread pool",
+      "sub": "Workers share one job queue through Arc<Mutex<Receiver>>, and Drop closes the channel and joins them for a graceful shutdown.",
+      "code": "// src/lib.rs\nuse std::{\n    sync::{Arc, Mutex, mpsc},\n    thread,\n};\n\npub struct ThreadPool {\n    workers: Vec<Worker>,\n    sender: Option<mpsc::Sender<Job>>,\n}\n\ntype Job = Box<dyn FnOnce() + Send + 'static>;\n\nimpl ThreadPool {\n    /// Create a new ThreadPool.\n    ///\n    /// The size is the number of threads in the pool.\n    ///\n    /// # Panics\n    ///\n    /// The `new` function will panic if the size is zero.\n    pub fn new(size: usize) -> ThreadPool {\n        assert!(size > 0);\n\n        let (sender, receiver) = mpsc::channel();\n        let receiver = Arc::new(Mutex::new(receiver));\n\n        let mut workers = Vec::with_capacity(size);\n        for id in 0..size {\n            workers.push(Worker::new(id, Arc::clone(&receiver)));\n        }\n\n        ThreadPool { workers, sender: Some(sender) }\n    }\n\n    pub fn execute<F>(&self, f: F)\n    where\n        F: FnOnce() + Send + 'static,\n    {\n        let job = Box::new(f);\n        self.sender.as_ref().unwrap().send(job).unwrap();\n    }\n}\n\nimpl Drop for ThreadPool {\n    fn drop(&mut self) {\n        drop(self.sender.take()); // closing the channel tells workers to stop\n\n        for worker in &mut self.workers {\n            println!(\"Shutting down worker {}\", worker.id);\n            if let Some(thread) = worker.thread.take() {\n                thread.join().unwrap();\n            }\n        }\n    }\n}\n\nstruct Worker {\n    id: usize,\n    thread: Option<thread::JoinHandle<()>>,\n}\n\nimpl Worker {\n    fn new(id: usize, receiver: Arc<Mutex<mpsc::Receiver<Job>>>) -> Worker {\n        let thread = thread::spawn(move || {\n            loop {\n                let message = receiver.lock().unwrap().recv();\n\n                match message {\n                    Ok(job) => {\n                        println!(\"Worker {id} got a job; executing.\");\n                        job();\n                    }\n                    Err(_) => {\n                        println!(\"Worker {id} disconnected; shutting down.\");\n                        break;\n                    }\n                }\n            }\n        });\n\n        Worker { id, thread: Some(thread) }\n    }\n}",
+      "out": ""
+    }
+  ],
+  "quiz": [
+    {
+      "code": "use std::thread;\nlet name = String::from(\"pool\");\nlet h = thread::spawn(|| println!(\"{name}\"));\nh.join().unwrap();",
+      "opts": [
+        "Yes, and it prints pool",
+        "No: E0373, closure may outlive the current function, but it borrows `name`",
+        "No: E0382, use of moved value: `name`"
+      ],
+      "ok": 1,
+      "why": "thread::spawn requires a 'static closure, the same bound as the pool's Job type. The closure only borrows name, so add move to hand it the String."
+    },
+    {
+      "code": "use std::rc::Rc;\nuse std::thread;\nlet data = Rc::new(vec![1, 2, 3]);\nlet h = thread::spawn(move || println!(\"{data:?}\"));\nh.join().unwrap();",
+      "opts": [
+        "Yes, and it prints [1, 2, 3]",
+        "No: E0373, closure may outlive the current function",
+        "No: E0277, `Rc<Vec<i32>>` cannot be sent between threads safely"
+      ],
+      "ok": 2,
+      "why": "Rc's reference count isn't atomic, so Rc isn't Send, and spawn (like Job's + Send bound) rejects it. Use Arc for shared data across threads."
+    }
+  ],
+  "exercise": {
+    "title": "Exercise 21.1: routing, responses and a worker pool",
+    "intro": "Add a route, get Content-Length right, and make the workers pull jobs from a shared queue without holding the lock while a job runs.",
+    "tasks": [
+      "route sends GET /health to health.txt",
+      "response includes a Content-Length header with the body's size in bytes",
+      "run_all's workers receive and run jobs until the channel closes, in parallel"
+    ],
+    "starter": "use std::sync::{Arc, Mutex, mpsc};\nuse std::thread;\n\n/// Task 1: also route \"GET /health HTTP/1.1\" to (\"HTTP/1.1 200 OK\", \"health.txt\").\npub fn route(request_line: &str) -> (&'static str, &'static str) {\n    match request_line {\n        \"GET / HTTP/1.1\" => (\"HTTP/1.1 200 OK\", \"hello.html\"),\n        _ => (\"HTTP/1.1 404 NOT FOUND\", \"404.html\"),\n    }\n}\n\n/// Task 2: build \"<status>\\r\\nContent-Length: <body length in bytes>\\r\\n\\r\\n<body>\".\npub fn response(status_line: &str, body: &str) -> String {\n    format!(\"{status_line}\\r\\n\\r\\n{body}\")\n}\n\npub type Job = Box<dyn FnOnce() -> u64 + Send + 'static>;\n\n/// Task 3: run all jobs on `workers` threads sharing one receiver and\n/// return the sum of their results. Jobs must run in parallel.\npub fn run_all(jobs: Vec<Job>, workers: usize) -> u64 {\n    let (tx, rx) = mpsc::channel::<Job>();\n    let rx = Arc::new(Mutex::new(rx));\n    for job in jobs {\n        tx.send(job).unwrap();\n    }\n    drop(tx); // closing the channel lets workers stop once it's empty\n\n    let mut handles = Vec::new();\n    for _ in 0..workers {\n        let rx = Arc::clone(&rx);\n        handles.push(thread::spawn(move || {\n            let mut total = 0;\n            // receive jobs until the channel is closed, adding each result\n            total\n        }));\n    }\n    handles.into_iter().map(|h| h.join().unwrap()).sum()\n}\n",
+    "tests": "\n#[cfg(test)]\nmod tests {\n    use super::*;\n    use std::time::{Duration, Instant};\n\n    #[test]\n    fn task_1_routes() {\n        assert_eq!(route(\"GET / HTTP/1.1\"), (\"HTTP/1.1 200 OK\", \"hello.html\"));\n        assert_eq!(route(\"GET /health HTTP/1.1\"), (\"HTTP/1.1 200 OK\", \"health.txt\"));\n        assert_eq!(route(\"GET /nope HTTP/1.1\"), (\"HTTP/1.1 404 NOT FOUND\", \"404.html\"));\n    }\n\n    #[test]\n    fn task_2_content_length_in_bytes() {\n        assert_eq!(\n            response(\"HTTP/1.1 200 OK\", \"hi\"),\n            \"HTTP/1.1 200 OK\\r\\nContent-Length: 2\\r\\n\\r\\nhi\"\n        );\n        // \"é\" is two bytes in UTF-8\n        assert_eq!(\n            response(\"HTTP/1.1 200 OK\", \"café\"),\n            \"HTTP/1.1 200 OK\\r\\nContent-Length: 5\\r\\n\\r\\ncafé\"\n        );\n    }\n\n    #[test]\n    fn task_3_sums_results() {\n        let jobs: Vec<Job> = (1..=10u64).map(|i| Box::new(move || i) as Job).collect();\n        assert_eq!(run_all(jobs, 3), 55);\n    }\n\n    #[test]\n    fn task_3_runs_in_parallel() {\n        let jobs: Vec<Job> = (0..4)\n            .map(|_| {\n                Box::new(|| {\n                    thread::sleep(Duration::from_millis(200));\n                    1u64\n                }) as Job\n            })\n            .collect();\n        let start = Instant::now();\n        assert_eq!(run_all(jobs, 4), 4);\n        assert!(start.elapsed() < Duration::from_millis(600), \"jobs ran one at a time\");\n    }\n}\n",
+    "solution": "use std::sync::{Arc, Mutex, mpsc};\nuse std::thread;\n\npub fn route(request_line: &str) -> (&'static str, &'static str) {\n    match request_line {\n        \"GET / HTTP/1.1\" => (\"HTTP/1.1 200 OK\", \"hello.html\"),\n        \"GET /health HTTP/1.1\" => (\"HTTP/1.1 200 OK\", \"health.txt\"),\n        _ => (\"HTTP/1.1 404 NOT FOUND\", \"404.html\"),\n    }\n}\n\npub fn response(status_line: &str, body: &str) -> String {\n    let length = body.len();\n    format!(\"{status_line}\\r\\nContent-Length: {length}\\r\\n\\r\\n{body}\")\n}\n\npub type Job = Box<dyn FnOnce() -> u64 + Send + 'static>;\n\npub fn run_all(jobs: Vec<Job>, workers: usize) -> u64 {\n    let (tx, rx) = mpsc::channel::<Job>();\n    let rx = Arc::new(Mutex::new(rx));\n    for job in jobs {\n        tx.send(job).unwrap();\n    }\n    drop(tx);\n\n    let mut handles = Vec::new();\n    for _ in 0..workers {\n        let rx = Arc::clone(&rx);\n        handles.push(thread::spawn(move || {\n            let mut total = 0;\n            loop {\n                let message = rx.lock().unwrap().recv(); // guard dropped here\n                match message {\n                    Ok(job) => total += job(),\n                    Err(_) => break,\n                }\n            }\n            total\n        }));\n    }\n    handles.into_iter().map(|h| h.join().unwrap()).sum()\n}\n",
+    "hints": [
+      "Task 1: add one more string-literal arm above the catch-all _.",
+      "Task 2: str::len() already counts bytes, not characters, which is what Content-Length wants.",
+      "Task 3: loop, and take each job with let message = rx.lock().unwrap().recv(); as its own statement, so the guard is dropped before the job runs. recv returns Err once the channel is closed and empty."
+    ]
+  }
+}

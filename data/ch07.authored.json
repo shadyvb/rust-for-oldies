@@ -1,0 +1,62 @@
+{
+  "n": 7,
+  "blocks": [
+    {
+      "i": 0,
+      "lang": "rust",
+      "kind": "static",
+      "title": "The forms of use, side by side",
+      "sub": "A cheat sheet of import styles: plain, module-level, renamed, nested, glob and re-export. It is not one compilable file.",
+      "code": "use std::collections::HashMap;          // types: import the type itself\nuse crate::front_of_house::hosting;     // functions: import the parent module,\nhosting::add_to_waitlist();             // so call sites show where the function lives\n\nuse std::fmt::Result;\nuse std::io::Result as IoResult;        // rename on conflict, like `use ... as` in PHP\n\nuse std::{cmp::Ordering, io};           // nested paths\nuse std::collections::*;                // glob: mostly for tests and preludes\n\npub use crate::front_of_house::hosting; // re-export: part of your public API",
+      "out": ""
+    },
+    {
+      "i": 1,
+      "lang": "",
+      "kind": "static",
+      "title": "A module tree split across files",
+      "sub": "Where each module's code lives on disk, with the mod line that loads it shown beside each file.",
+      "code": "src/\n├── lib.rs                 // mod front_of_house;\n├── front_of_house.rs      // pub mod hosting;\n└── front_of_house/\n    └── hosting.rs         // pub fn add_to_waitlist() {}",
+      "out": ""
+    }
+  ],
+  "quiz": [
+    {
+      "code": "mod outer {\n    mod inner {\n        pub fn hi() -> &'static str { \"hi\" }\n    }\n}\n\nfn main() {\n    println!(\"{}\", outer::inner::hi());\n}",
+      "opts": [
+        "Yes, it prints hi",
+        "No: E0603, module `inner` is private",
+        "No: E0425, cannot find function `hi`"
+      ],
+      "ok": 1,
+      "why": "`hi` is `pub`, but `inner` is private to `outer`, and an item is only reachable if every module on its path is visible. Mark `inner` as `pub mod`, or re-export `hi` from `outer`."
+    },
+    {
+      "code": "fn secret() -> u32 { 42 }\n\nmod child {\n    pub fn reveal() -> u32 { super::secret() }\n}\n\nfn main() {\n    println!(\"{}\", child::reveal());\n}",
+      "opts": [
+        "Yes, it prints 42",
+        "No: E0603, function `secret` is private",
+        "No: E0433, failed to resolve `super`"
+      ],
+      "ok": 0,
+      "why": "Privacy only hides things from outside: a child module can see every private item of its ancestors, so `super::secret()` is allowed. It's the parent that can't see into the child."
+    }
+  ],
+  "exercise": {
+    "title": "Exercise 7.1: open up the shop",
+    "intro": "The tests can't reach the inventory code. Fix the visibility without making the struct's fields public.",
+    "tasks": [
+      "Make the `inventory` module reachable from outside `shop`",
+      "Add `Item::new(name, qty)` and a `qty()` getter, keeping both fields private",
+      "Re-export `Item` so callers can write `shop::Item`"
+    ],
+    "starter": "mod shop {\n    // Task 1: code outside `shop` can't reach this module yet\n    mod inventory {\n        pub struct Item {\n            name: String,\n            qty: u32,\n        }\n\n        impl Item {\n            // Task 2: add `pub fn new(name: &str, qty: u32) -> Item`\n            // and `pub fn qty(&self) -> u32`. Keep the fields private.\n\n            pub fn name(&self) -> &str {\n                &self.name\n            }\n        }\n    }\n\n    // Task 3: re-export Item here, so `shop::Item` works\n}\n",
+    "tests": "\n#[cfg(test)]\nmod tests {\n    use super::*;\n\n    #[test]\n    fn task_1_inventory_is_reachable() {\n        let item = shop::inventory::Item::new(\"bolt\", 3);\n        assert_eq!(item.name(), \"bolt\");\n    }\n\n    #[test]\n    fn task_2_new_and_qty() {\n        let item = shop::inventory::Item::new(\"nut\", 7);\n        assert_eq!(item.qty(), 7);\n        assert_eq!(item.name(), \"nut\");\n    }\n\n    #[test]\n    fn task_3_reexported() {\n        let item: shop::Item = shop::Item::new(\"washer\", 1);\n        assert_eq!(item.qty(), 1);\n    }\n}\n",
+    "solution": "mod shop {\n    pub mod inventory {\n        pub struct Item {\n            name: String,\n            qty: u32,\n        }\n\n        impl Item {\n            pub fn new(name: &str, qty: u32) -> Item {\n                Item { name: name.to_string(), qty }\n            }\n\n            pub fn qty(&self) -> u32 {\n                self.qty\n            }\n\n            pub fn name(&self) -> &str {\n                &self.name\n            }\n        }\n    }\n\n    pub use inventory::Item;\n}\n",
+    "hints": [
+      "Task 1: a module is private to its parent unless it is declared with `pub mod`.",
+      "Task 2: code inside `impl Item` can see the private fields, so the constructor builds `Item { ... }` there; `&str` needs `.to_string()` to become a `String`.",
+      "Task 3: `pub use` inside `shop` creates a public alias for an item that lives deeper in the tree."
+    ]
+  }
+}

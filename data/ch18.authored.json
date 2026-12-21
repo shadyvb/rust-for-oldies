@@ -1,0 +1,62 @@
+{
+  "n": 18,
+  "blocks": [
+    {
+      "i": 0,
+      "lang": "rust",
+      "kind": "run",
+      "title": "Mixed types in one Vec with Box<dyn Draw>",
+      "sub": "Screen holds a Button and a SelectBox side by side and calls draw on each through the trait object.",
+      "out": "[OK]\n<Yes|No>",
+      "code": "# fn main() {\npub trait Draw {\n    fn draw(&self) -> String;\n}\n\npub struct Screen {\n    pub components: Vec<Box<dyn Draw>>,   // different concrete types in one Vec\n}\n\nimpl Screen {\n    pub fn run(&self) {\n        for component in self.components.iter() {\n            println!(\"{}\", component.draw());\n        }\n    }\n}\n\npub struct Button { pub width: u32, pub height: u32, pub label: String }\nimpl Draw for Button {\n    fn draw(&self) -> String { format!(\"[{}]\", self.label) }\n}\n\nstruct SelectBox { options: Vec<String> }\nimpl Draw for SelectBox {\n    fn draw(&self) -> String { format!(\"<{}>\", self.options.join(\"|\")) }\n}\n# let screen = Screen {\n#     components: vec![\n#         Box::new(Button { width: 50, height: 10, label: String::from(\"OK\") }),\n#         Box::new(SelectBox { options: vec![String::from(\"Yes\"), String::from(\"No\")] }),\n#     ],\n# };\n# screen.run();\n# }"
+    },
+    {
+      "i": 1,
+      "lang": "rust",
+      "kind": "run",
+      "title": "Blog post states as types (typestate)",
+      "sub": "Each transition consumes the old state and returns a new type, so skipping review can't compile.",
+      "out": "published: I ate a salad for lunch today",
+      "code": "# fn main() {\npub struct Post { content: String }\npub struct DraftPost { content: String }\npub struct PendingReviewPost { content: String }\n\nimpl Post {\n    pub fn new() -> DraftPost { DraftPost { content: String::new() } }\n    pub fn content(&self) -> &str { &self.content }    // only published posts have this\n}\n\nimpl DraftPost {\n    pub fn add_text(&mut self, text: &str) { self.content.push_str(text); }\n    pub fn request_review(self) -> PendingReviewPost {  // consumes the draft\n        PendingReviewPost { content: self.content }\n    }\n}\n\nimpl PendingReviewPost {\n    pub fn approve(self) -> Post { Post { content: self.content } }\n}\n\nlet mut post = Post::new();\npost.add_text(\"I ate a salad for lunch today\");\nlet post = post.request_review();\nlet post = post.approve();\nassert_eq!(\"I ate a salad for lunch today\", post.content());\n# println!(\"published: {}\", post.content());\n# }"
+    }
+  ],
+  "quiz": [
+    {
+      "code": "trait Draw { fn draw(&self) -> String; }\nstruct A;\nstruct B;\nimpl Draw for A { fn draw(&self) -> String { \"a\".into() } }\nimpl Draw for B { fn draw(&self) -> String { \"b\".into() } }\nlet v = vec![Box::new(A), Box::new(B)];",
+      "opts": [
+        "Yes, v is a Vec<Box<dyn Draw>>",
+        "No: E0308, mismatched types: expected `A`, found `B`",
+        "No: E0038, the trait Draw is not dyn compatible"
+      ],
+      "ok": 1,
+      "why": "The first element makes the compiler infer Vec<Box<A>>, so B is a mismatch; it never picks dyn Draw on its own. Annotate it: let v: Vec<Box<dyn Draw>> = vec![...];"
+    },
+    {
+      "code": "trait Cl { fn dup(&self) -> Self; }\nstruct S;\nimpl Cl for S { fn dup(&self) -> Self { S } }\nlet b: Box<dyn Cl> = Box::new(S);",
+      "opts": [
+        "Yes, it compiles",
+        "No: E0277, the size of dyn Cl can't be known",
+        "No: E0038, the trait Cl is not dyn compatible"
+      ],
+      "ok": 2,
+      "why": "dup returns Self, whose size and type differ per implementor, so it can't go in a vtable. That's also why Clone can't be used as dyn Clone."
+    }
+  ],
+  "exercise": {
+    "title": "Exercise 18.1: notifiers behind a trait object",
+    "intro": "Add a second Notifier, send a message through a mixed list of them, and give the trait a default method.",
+    "tasks": [
+      "Sms implements Notifier",
+      "broadcast sends through every Box<dyn Notifier> in order",
+      "Notifier gets a default label method built on channel()"
+    ],
+    "starter": "pub trait Notifier {\n    fn channel(&self) -> &str;\n    fn send(&self, msg: &str) -> String;\n\n    // Task 3: add a default method `label` returning \"via <channel>\",\n    // e.g. \"via email\". Traits have no fields, so use channel().\n}\n\npub struct Email {\n    pub to: String,\n}\n\nimpl Notifier for Email {\n    fn channel(&self) -> &str {\n        \"email\"\n    }\n    fn send(&self, msg: &str) -> String {\n        format!(\"email to {}: {}\", self.to, msg)\n    }\n}\n\npub struct Sms {\n    pub number: String,\n}\n\n// Task 1: implement Notifier for Sms. Its channel is \"sms\", and\n// send returns \"sms to <number>: <msg>\".\n\n// Task 2: send msg through every notifier, in order, and collect the lines.\npub fn broadcast(notifiers: &[Box<dyn Notifier>], msg: &str) -> Vec<String> {\n    Vec::new()\n}\n",
+    "tests": "\n#[cfg(test)]\nmod tests {\n    use super::*;\n\n    fn email() -> Email {\n        Email { to: \"ana@example.com\".into() }\n    }\n    fn sms() -> Sms {\n        Sms { number: \"+20100\".into() }\n    }\n\n    #[test]\n    fn task_1_sms_sends() {\n        let s = sms();\n        assert_eq!(s.channel(), \"sms\");\n        assert_eq!(s.send(\"hi\"), \"sms to +20100: hi\");\n    }\n\n    #[test]\n    fn task_2_broadcast_mixed_types() {\n        let all: Vec<Box<dyn Notifier>> = vec![Box::new(email()), Box::new(sms())];\n        assert_eq!(\n            broadcast(&all, \"deploy done\"),\n            vec![\"email to ana@example.com: deploy done\", \"sms to +20100: deploy done\"]\n        );\n    }\n\n    #[test]\n    fn task_2_broadcast_empty() {\n        assert!(broadcast(&[], \"x\").is_empty());\n    }\n\n    #[test]\n    fn task_3_default_label() {\n        assert_eq!(email().label(), \"via email\");\n        let boxed: Box<dyn Notifier> = Box::new(sms());\n        assert_eq!(boxed.label(), \"via sms\");\n    }\n}\n",
+    "solution": "pub trait Notifier {\n    fn channel(&self) -> &str;\n    fn send(&self, msg: &str) -> String;\n\n    fn label(&self) -> String {\n        format!(\"via {}\", self.channel())\n    }\n}\n\npub struct Email {\n    pub to: String,\n}\n\nimpl Notifier for Email {\n    fn channel(&self) -> &str {\n        \"email\"\n    }\n    fn send(&self, msg: &str) -> String {\n        format!(\"email to {}: {}\", self.to, msg)\n    }\n}\n\npub struct Sms {\n    pub number: String,\n}\n\nimpl Notifier for Sms {\n    fn channel(&self) -> &str {\n        \"sms\"\n    }\n    fn send(&self, msg: &str) -> String {\n        format!(\"sms to {}: {}\", self.number, msg)\n    }\n}\n\npub fn broadcast(notifiers: &[Box<dyn Notifier>], msg: &str) -> Vec<String> {\n    notifiers.iter().map(|n| n.send(msg)).collect()\n}\n",
+    "hints": [
+      "Task 1: copy the shape of impl Notifier for Email; only the channel name and the field differ.",
+      "Task 2: iterate the slice, call send on each item and collect into a Vec<String>. Calling a trait method through a Box works like calling it on the value.",
+      "Task 3: a default method has a body inside the trait itself. It can call any other method of the trait through self."
+    ]
+  }
+}

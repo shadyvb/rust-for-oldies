@@ -1,0 +1,62 @@
+{
+  "n": 19,
+  "blocks": [
+    {
+      "i": 0,
+      "lang": "rust",
+      "kind": "run",
+      "title": "Testing and binding a value with @",
+      "sub": "id_variable @ 3..=7 checks the range and keeps the matched id. Here msg holds id 5.",
+      "out": "Found an id in range: 5",
+      "code": "# fn main() {\n# enum Message {\n#     Hello { id: i32 },\n# }\n# let msg = Message::Hello { id: 5 };\nmatch msg {\n    Message::Hello { id: id_variable @ 3..=7 } => println!(\"Found an id in range: {id_variable}\"),\n    Message::Hello { id: 10..=12 } => println!(\"Found an id in another range\"),\n    Message::Hello { id } => println!(\"Some other id: {id}\"),\n}\n# }"
+    },
+    {
+      "i": 1,
+      "lang": "rust",
+      "kind": "run",
+      "title": "A name in a pattern is a new variable",
+      "sub": "Some(y) doesn't compare against the outer y; it binds a new one. The outer y is untouched.",
+      "out": "matched y = 5\n10",
+      "code": "# fn main() {\nlet x = Some(5);\nlet y = 10;\nmatch x {\n    Some(y) => println!(\"matched y = {y}\"), // matches any Some, binding a NEW y = 5\n    _ => (),\n}\nprintln!(\"{y}\"); // still 10\n# }"
+    }
+  ],
+  "quiz": [
+    {
+      "code": "let opt = Some(3);\nlet Some(x) = opt;\nprintln!(\"{x}\");",
+      "opts": [
+        "Yes, and it prints 3",
+        "No: E0005, refutable pattern in local binding",
+        "No: E0308, expected i32, found Option<i32>"
+      ],
+      "ok": 1,
+      "why": "Some(x) can fail to match (opt might be None), and a plain let only accepts irrefutable patterns. Use let Some(x) = opt else { return; }; or if let."
+    },
+    {
+      "code": "let expected = 7;\nlet got = 3;\nmatch got {\n    expected => println!(\"match {expected}\"),\n    _ => println!(\"no match\"),\n}",
+      "opts": [
+        "Yes, and it prints \"no match\"",
+        "Yes, and it prints \"match 3\"",
+        "No: E0004, non-exhaustive patterns: i32 not covered"
+      ],
+      "ok": 1,
+      "why": "expected in the arm is a new binding that matches anything, so the first arm always wins and binds 3. rustc only warns that the _ arm is unreachable. Compare with a guard: n if n == expected."
+    }
+  ],
+  "exercise": {
+    "title": "Exercise 19.1: patterns that say what you mean",
+    "intro": "Use ranges with @, tuple patterns with _, and a match guard, and fix a match that binds instead of comparing.",
+    "tasks": [
+      "stock uses a literal, a range with an @ binding, and a catch-all",
+      "locate matches the (x, y) tuple directly, ignoring parts with _",
+      "count_hits compares against target with a guard instead of shadowing it"
+    ],
+    "starter": "/// Task 1: describe how many items are left.\n/// 0 -> \"none\", 1 to 9 -> \"few (N)\" with the number, 10 or more -> \"many\".\npub fn stock(n: u32) -> String {\n    match n {\n        _ => String::from(\"many\"),\n    }\n}\n\n/// Task 2: say where a point is: \"origin\", \"on x axis\" (y is 0),\n/// \"on y axis\" (x is 0), or \"at X,Y\" for anything else.\npub fn locate(p: (i32, i32)) -> String {\n    let (x, y) = p;\n    format!(\"at {x},{y}\")\n}\n\n/// Task 3: count the items equal to Some(target).\n/// It compiles, but it's wrong: fix the pattern.\npub fn count_hits(items: &[Option<i32>], target: i32) -> usize {\n    let mut hits = 0;\n    for item in items {\n        match item {\n            Some(target) => hits += 1,\n            None => (),\n        }\n    }\n    hits\n}\n",
+    "tests": "\n#[cfg(test)]\nmod tests {\n    use super::*;\n\n    #[test]\n    fn task_1_stock_levels() {\n        assert_eq!(stock(0), \"none\");\n        assert_eq!(stock(1), \"few (1)\");\n        assert_eq!(stock(9), \"few (9)\");\n        assert_eq!(stock(10), \"many\");\n        assert_eq!(stock(500), \"many\");\n    }\n\n    #[test]\n    fn task_2_locate() {\n        assert_eq!(locate((0, 0)), \"origin\");\n        assert_eq!(locate((4, 0)), \"on x axis\");\n        assert_eq!(locate((0, -2)), \"on y axis\");\n        assert_eq!(locate((3, 5)), \"at 3,5\");\n    }\n\n    #[test]\n    fn task_3_counts_only_target() {\n        let items = [Some(1), None, Some(7), Some(7), Some(2)];\n        assert_eq!(count_hits(&items, 7), 2);\n        assert_eq!(count_hits(&items, 9), 0);\n        assert_eq!(count_hits(&[], 1), 0);\n    }\n}\n",
+    "solution": "/// Describe how many items are left.\npub fn stock(n: u32) -> String {\n    match n {\n        0 => String::from(\"none\"),\n        k @ 1..=9 => format!(\"few ({k})\"),\n        _ => String::from(\"many\"),\n    }\n}\n\n/// Say where a point is.\npub fn locate(p: (i32, i32)) -> String {\n    match p {\n        (0, 0) => String::from(\"origin\"),\n        (_, 0) => String::from(\"on x axis\"),\n        (0, _) => String::from(\"on y axis\"),\n        (x, y) => format!(\"at {x},{y}\"),\n    }\n}\n\n/// Count the items equal to Some(target).\npub fn count_hits(items: &[Option<i32>], target: i32) -> usize {\n    let mut hits = 0;\n    for item in items {\n        match item {\n            Some(n) if *n == target => hits += 1,\n            _ => (),\n        }\n    }\n    hits\n}\n",
+    "hints": [
+      "Task 1: an arm like k @ 1..=9 both checks the range and gives you the value as k.",
+      "Task 2: match on p itself. Arm order matters: put (0, 0) before the axis arms, and use _ for the part you don't care about.",
+      "Task 3: Some(target) in a pattern declares a new variable named target that matches any value. Bind a fresh name and add if ... == target; item is a reference, so compare *n."
+    ]
+  }
+}

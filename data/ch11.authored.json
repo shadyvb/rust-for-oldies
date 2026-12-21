@@ -1,0 +1,71 @@
+{
+ "n": 11,
+ "blocks": [
+  {
+   "i": 0,
+   "lang": "rust",
+   "kind": "static",
+   "title": "A unit test module next to the code",
+   "sub": "Four tests in a cfg(test) module, including one on a private function, one expecting a panic and one using ?. Run it with cargo test; Guess is the type from chapter 9 and isn't defined here.",
+   "code": "pub fn add(left: u64, right: u64) -> u64 {\n    left + right\n}\n\nfn internal_adder(a: u64, b: u64) -> u64 {\n    a + b\n}\n\npub struct Guess {             // the Guess type from 9.3\n    value: i32,\n}\n\nimpl Guess {\n    pub fn new(value: i32) -> Guess {\n        if value < 1 || value > 100 {\n            panic!(\"Guess value must be between 1 and 100, got {value}.\");\n        }\n        Guess { value }\n    }\n}\n\n#[cfg(test)]            // compiled only for `cargo test`\nmod tests {\n    use super::*;       // bring the parent module's items, private ones included, into scope\n\n    #[test]\n    fn it_adds() {\n        assert_eq!(add(2, 2), 4, \"2 + 2 should be 4\"); // optional message, format! style\n    }\n\n    #[test]\n    fn private_functions_are_testable() {\n        assert_eq!(internal_adder(2, 2), 4);\n    }\n\n    #[test]\n    #[should_panic(expected = \"between 1 and 100\")]\n    fn greater_than_100() {\n        Guess::new(200);\n    }\n\n    #[test]\n    fn parses() -> Result<(), std::num::ParseIntError> { // lets you use ? in a test\n        let n: u64 = \"4\".parse()?;\n        assert_eq!(add(n, 0), 4);\n        Ok(())\n    }\n}",
+   "out": ""
+  },
+  {
+   "i": 1,
+   "lang": "",
+   "kind": "static",
+   "title": "Where unit and integration tests live",
+   "sub": "A library package with unit tests inside src/lib.rs and integration tests, plus a shared helper module, under tests/.",
+   "code": "adder/\n├── src/lib.rs                 // code + #[cfg(test)] mod tests\n└── tests/\n    ├── integration_test.rs    // a separate crate: public API only\n    └── common/mod.rs          // shared helpers; mod.rs so it isn't run as a test file",
+   "out": ""
+  },
+  {
+   "i": 2,
+   "lang": "rust",
+   "kind": "static",
+   "title": "An integration test using a shared helper",
+   "sub": "A file in tests/ that pulls in tests/common/mod.rs and calls the library only through its public API. It needs the adder package around it, so it runs with cargo test, not on the page.",
+   "code": "// tests/integration_test.rs\nmod common;\n\n#[test]\nfn it_adds_two() {\n    common::setup();\n    assert_eq!(adder::add(2, 2), 4);\n}",
+   "out": ""
+  }
+ ],
+ "quiz": [
+  {
+   "code": "#[derive(Debug)]\nstruct Point {\n    x: i32,\n}\nassert_eq!(Point { x: 1 }, Point { x: 1 });",
+   "opts": [
+    "Yes, and the assertion passes",
+    "No: E0369, binary operation `==` cannot be applied to type `Point`",
+    "No: E0277, `Point` doesn't implement `Display`"
+   ],
+   "ok": 1,
+   "why": "`assert_eq!` compares with `==`, which needs `PartialEq`, and prints with `{:?}`, which needs `Debug`. `Point` only derives `Debug`; add `PartialEq` to the derive."
+  },
+  {
+   "code": "#[cfg(test)]\nfn fixture() -> u32 {\n    7\n}\n\nfn main() {\n    println!(\"{}\", fixture());\n}",
+   "opts": [
+    "Yes, it prints 7",
+    "No: E0425, cannot find function `fixture` in this scope",
+    "No: E0601, `main` function not found"
+   ],
+   "ok": 1,
+   "why": "In a normal build (`cargo run`, or `cargo build`) the `cfg(test)` item doesn't exist at all, so `main` can't call it. The same thing happens to integration tests in `tests/`, which link against the non-test build of your library."
+  }
+ ],
+ "exercise": {
+  "title": "Exercise 11.1: make the tests pass",
+  "intro": "The hidden tests check a Temperature type the way chapter 11 describes; change the code until they pass.",
+  "tasks": [
+   "`Temperature::new` panics with a message containing \"below absolute zero\" for anything under -273.15",
+   "Let tests compare and print `Temperature` values with `assert_eq!`",
+   "`parse_celsius` returns `Err` instead of panicking on bad input or an impossible temperature"
+  ],
+  "starter": "// Task 2: assert_eq! needs to compare two Temperatures and print them on failure\npub struct Temperature {\n    celsius: f64,\n}\n\nimpl Temperature {\n    // Task 1: panic with a message containing \"below absolute zero\"\n    // when celsius is under -273.15\n    pub fn new(celsius: f64) -> Temperature {\n        Temperature { celsius }\n    }\n\n    pub fn fahrenheit(&self) -> f64 {\n        self.celsius * 9.0 / 5.0 + 32.0\n    }\n}\n\n// Task 3: return Err with a message for text that isn't a number\n// and for temperatures below absolute zero; never panic\npub fn parse_celsius(s: &str) -> Result<Temperature, String> {\n    let c: f64 = s.trim().parse().unwrap();\n    Ok(Temperature::new(c))\n}\n",
+  "tests": "\n#[cfg(test)]\nmod tests {\n    use super::*;\n\n    #[test]\n    #[should_panic(expected = \"below absolute zero\")]\n    fn task_1_rejects_below_absolute_zero() {\n        Temperature::new(-300.0);\n    }\n\n    #[test]\n    fn task_1_accepts_absolute_zero() {\n        let t = Temperature::new(-273.15);\n        assert!((t.fahrenheit() - -459.67).abs() < 1e-9);\n    }\n\n    #[test]\n    fn task_2_compare_with_assert_eq() {\n        assert_eq!(Temperature::new(100.0), Temperature::new(100.0));\n        assert_ne!(Temperature::new(0.0), Temperature::new(1.0));\n    }\n\n    #[test]\n    fn task_3_parse_reports_errors() {\n        assert_eq!(parse_celsius(\" 20 \").unwrap().fahrenheit(), 68.0);\n        assert!(parse_celsius(\"warm\").is_err());\n        assert!(parse_celsius(\"-500\").is_err());\n        assert!(parse_celsius(\"\").is_err());\n    }\n}\n",
+  "solution": "#[derive(Debug, PartialEq)]\npub struct Temperature {\n    celsius: f64,\n}\n\nimpl Temperature {\n    pub fn new(celsius: f64) -> Temperature {\n        if celsius < -273.15 {\n            panic!(\"{celsius} is below absolute zero\");\n        }\n        Temperature { celsius }\n    }\n\n    pub fn fahrenheit(&self) -> f64 {\n        self.celsius * 9.0 / 5.0 + 32.0\n    }\n}\n\npub fn parse_celsius(s: &str) -> Result<Temperature, String> {\n    let c: f64 = s.trim().parse().map_err(|_| format!(\"not a number: {s:?}\"))?;\n    if c < -273.15 {\n        return Err(format!(\"{c} is below absolute zero\"));\n    }\n    Ok(Temperature::new(c))\n}\n",
+  "hints": [
+   "Task 1: check the argument before building the struct and call `panic!` with a message that includes the expected words.",
+   "Task 2: `assert_eq!` needs `PartialEq` and `Debug`; both can be derived.",
+   "Task 3: swap `unwrap()` for `map_err(...)?` to turn the parse error into a `String`, and check the range before calling `new`."
+  ]
+ }
+}

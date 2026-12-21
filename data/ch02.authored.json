@@ -1,0 +1,56 @@
+{
+ "n": 2,
+ "blocks": [
+  {
+   "i": 0,
+   "lang": "rust",
+   "kind": "static",
+   "title": "The finished guessing game",
+   "sub": "The whole program from the Book’s six steps, using rand 0.10.1. It reads your guesses from stdin, so run it locally with cargo run rather than on the page.",
+   "code": "use std::cmp::Ordering;\nuse std::io;\n\nuse rand::prelude::*;\n\nfn main() {\n    println!(\"Guess the number!\");\n\n    let secret_number = rand::rng().random_range(1..=100);\n\n    loop {\n        println!(\"Please input your guess.\");\n\n        let mut guess = String::new();\n\n        io::stdin()\n            .read_line(&mut guess)\n            .expect(\"Failed to read line\");\n\n        let guess: u32 = match guess.trim().parse() {\n            Ok(num) => num,\n            Err(_) => continue,\n        };\n\n        println!(\"You guessed: {guess}\");\n\n        match guess.cmp(&secret_number) {\n            Ordering::Less => println!(\"Too small!\"),\n            Ordering::Greater => println!(\"Too big!\"),\n            Ordering::Equal => {\n                println!(\"You win!\");\n                break;\n            }\n        }\n    }\n}",
+   "out": "",
+   "crates": [
+    "rand"
+   ]
+  }
+ ],
+ "quiz": [
+  {
+   "code": "let guess = String::from(\"42\");\nlet guess: u32 = guess.trim().parse().unwrap();\nprintln!(\"{}\", guess + 1);",
+   "opts": [
+    "Yes, it compiles and prints 43",
+    "No: E0308, guess is a String and can’t hold a u32",
+    "No: E0384, cannot assign twice to immutable variable guess"
+   ],
+   "ok": 0,
+   "why": "It compiles. The second let doesn’t assign to the first guess, it shadows it: a new u32 variable with the same name, which is the idiomatic way to convert a value."
+  },
+  {
+   "code": "let input = \"42\";\nlet n = input.trim().parse().unwrap();\nprintln!(\"{n}\");",
+   "opts": [
+    "Yes, it compiles and prints 42",
+    "No: E0284, type annotations needed: parse doesn’t know what type to produce",
+    "No: E0599, &str has no method named parse"
+   ],
+   "ok": 1,
+   "why": "E0284: parse can produce many types and nothing here says which. Annotate the binding (let n: u32) or use the turbofish, parse::<u32>()."
+  }
+ ],
+ "exercise": {
+  "title": "Exercise 2.1: the game’s logic, testable",
+  "intro": "Three helpers a guessing game needs. Fix each so its tests pass.",
+  "tasks": [
+   "parse_guess accepts what read_line gives you",
+   "verdict handles every Ordering",
+   "in_range includes 100"
+  ],
+  "starter": "use std::cmp::Ordering;\nuse std::num::ParseIntError;\n\n// Task 1: read_line keeps the newline, so \"42\\n\" must parse to Ok(42).\nfn parse_guess(input: &str) -> Result<u32, ParseIntError> {\n    input.parse()\n}\n\n// Task 2: return \"Too small!\", \"Too big!\" or \"You win!\".\nfn verdict(guess: u32, secret: u32) -> &'static str {\n    match guess.cmp(&secret) {\n        Ordering::Less => \"Too small!\",\n        Ordering::Greater => \"Too big!\",\n    }\n}\n\n// Task 3: valid guesses are 1 to 100, both included.\nfn in_range(n: u32) -> bool {\n    (1..100).contains(&n)\n}\n",
+  "tests": "\n#[cfg(test)]\nmod tests {\n    use super::*;\n\n    #[test]\n    fn task_1_parse_trims_input() {\n        assert_eq!(parse_guess(\"42\\n\"), Ok(42));\n        assert_eq!(parse_guess(\"  7 \\r\\n\"), Ok(7));\n        assert!(parse_guess(\"abc\\n\").is_err());\n    }\n\n    #[test]\n    fn task_2_verdict() {\n        assert_eq!(verdict(10, 50), \"Too small!\");\n        assert_eq!(verdict(90, 50), \"Too big!\");\n        assert_eq!(verdict(50, 50), \"You win!\");\n    }\n\n    #[test]\n    fn task_3_range_is_inclusive() {\n        assert!(in_range(1));\n        assert!(in_range(100));\n        assert!(!in_range(0));\n        assert!(!in_range(101));\n    }\n}\n",
+  "solution": "use std::cmp::Ordering;\nuse std::num::ParseIntError;\n\nfn parse_guess(input: &str) -> Result<u32, ParseIntError> {\n    input.trim().parse()\n}\n\nfn verdict(guess: u32, secret: u32) -> &'static str {\n    match guess.cmp(&secret) {\n        Ordering::Less => \"Too small!\",\n        Ordering::Greater => \"Too big!\",\n        Ordering::Equal => \"You win!\",\n    }\n}\n\nfn in_range(n: u32) -> bool {\n    (1..=100).contains(&n)\n}\n",
+  "hints": [
+   "Task 1: parse is strict, so whitespace and the trailing newline make it fail. Which method strips them first?",
+   "Task 2: the compiler is telling you which Ordering variant has no arm. Add it.",
+   "Task 3: 1..100 stops at 99. There’s a range form that includes its end."
+  ]
+ }
+}

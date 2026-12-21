@@ -1,0 +1,62 @@
+{
+ "n": 1,
+ "blocks": [
+  {
+   "i": 0,
+   "lang": "rust",
+   "kind": "run",
+   "title": "Hello, world",
+   "sub": "The smallest complete Rust program: an entry point and one macro call. Run it and edit the text.",
+   "code": "fn main() {\n    println!(\"Hello, world!\");\n}",
+   "out": "Hello, world!\n"
+  },
+  {
+   "i": 1,
+   "lang": "toml",
+   "kind": "static",
+   "title": "The Cargo.toml that cargo new writes",
+   "sub": "Your package.json or composer.json: package name, version, edition and an empty dependency list.",
+   "code": "[package]\nname = \"hello_cargo\"\nversion = \"0.1.0\"\nedition = \"2024\"\n\n[dependencies]",
+   "out": ""
+  }
+ ],
+ "quiz": [
+  {
+   "code": "fn main() {\n    println(\"Hello, world!\");\n}",
+   "opts": [
+    "Yes, it compiles and prints Hello, world!",
+    "No: E0423, println is a macro, so the call needs a !",
+    "No: E0425, println has to be imported with use first"
+   ],
+   "ok": 1,
+   "why": "E0423: expected function, found macro `println`. Macros are called with a ! (println!), and they're in scope everywhere without a use."
+  },
+  {
+   "code": "let greeting = \"Hello\";\nlet name = \"Shadi\";\nprintln!(\"{greeting}, {nme}!\");",
+   "opts": [
+    "Yes, it compiles and prints Hello, {nme}!",
+    "Yes, it compiles but panics when it runs",
+    "No: E0425, the format string names a variable that doesn’t exist"
+   ],
+   "ok": 2,
+   "why": "E0425: cannot find value `nme` in this scope. println! checks its format string at compile time, so a typo in a {placeholder} is a compile error, not a runtime surprise."
+  }
+ ],
+ "exercise": {
+  "title": "Exercise 1.1: format strings",
+  "intro": "Fix the three functions so each returns exactly the text its comment asks for.",
+  "tasks": [
+   "hello returns the classic greeting",
+   "greet puts the name in the message",
+   "banner wraps the title in == signs"
+  ],
+  "starter": "// Task 1: return exactly \"Hello, world!\" (comma, then one space).\nfn hello() -> String {\n    String::from(\"Hello world!\")\n}\n\n// Task 2: greet(\"Shadi\") should return \"Hello, Shadi!\".\n//         Capture the variable inline with a {placeholder}.\nfn greet(name: &str) -> String {\n    format!(\"Hello, name!\")\n}\n\n// Task 3: banner(\"Rust\") should return \"== Rust ==\":\n//         two = signs and a space on each side.\nfn banner(title: &str) -> String {\n    format!(\"= {} =\", title)\n}\n",
+  "tests": "\n#[cfg(test)]\nmod tests {\n    use super::*;\n\n    #[test]\n    fn task_1_hello() {\n        assert_eq!(hello(), \"Hello, world!\");\n    }\n\n    #[test]\n    fn task_2_greet_uses_the_name() {\n        assert_eq!(greet(\"Shadi\"), \"Hello, Shadi!\");\n        assert_eq!(greet(\"Eyad\"), \"Hello, Eyad!\");\n    }\n\n    #[test]\n    fn task_3_banner() {\n        assert_eq!(banner(\"Rust\"), \"== Rust ==\");\n        assert_eq!(banner(\"Cargo\"), \"== Cargo ==\");\n    }\n}\n",
+  "solution": "fn hello() -> String {\n    String::from(\"Hello, world!\")\n}\n\nfn greet(name: &str) -> String {\n    format!(\"Hello, {name}!\")\n}\n\nfn banner(title: &str) -> String {\n    format!(\"== {title} ==\")\n}\n",
+  "hints": [
+   "Task 1: compare the string character by character with the comment. Something small is missing.",
+   "Task 2: inside format!, a bare word is just text. Wrap the variable’s name in braces to insert its value.",
+   "Task 3: the {} placeholder is fine; count the = signs on each side."
+  ]
+ }
+}

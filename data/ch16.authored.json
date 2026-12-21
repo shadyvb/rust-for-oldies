@@ -1,0 +1,71 @@
+{
+  "n": 16,
+  "blocks": [
+    {
+      "i": 0,
+      "lang": "rust",
+      "kind": "run",
+      "title": "Spawning a thread with a move closure",
+      "sub": "The closure takes ownership of v so the thread can outlive this scope; join waits for it to finish.",
+      "code": "# fn main() {\nuse std::thread;\n\nlet v = vec![1, 2, 3];\nlet handle = thread::spawn(move || {\n    println!(\"Here's a vector: {v:?}\");\n});\nhandle.join().unwrap(); // wait for it; returns the closure's result\n# }",
+      "out": "Here's a vector: [1, 2, 3]"
+    },
+    {
+      "i": 1,
+      "lang": "rust",
+      "kind": "run",
+      "title": "Two producers, one channel",
+      "sub": "Two threads each send one String; the for loop ends once both senders are dropped. The order of the two lines can change from run to run.",
+      "code": "# use std::thread;\n# fn main() {\nuse std::sync::mpsc;\n\nlet (tx, rx) = mpsc::channel();\nlet tx1 = tx.clone();                       // multiple producers, single consumer\nthread::spawn(move || tx1.send(String::from(\"hi\")).unwrap());\nthread::spawn(move || tx.send(String::from(\"there\")).unwrap());\n\nfor received in rx {                        // ends when every sender is dropped\n    println!(\"Got: {received}\");\n}\n# }",
+      "out": "Got: hi\nGot: there"
+    },
+    {
+      "i": 2,
+      "lang": "rust",
+      "kind": "run",
+      "title": "A counter shared with Arc<Mutex<T>>",
+      "sub": "Ten threads each lock the mutex and add one. Prints Result: 10.",
+      "code": "# use std::thread;\n# fn main() {\nuse std::sync::{Arc, Mutex};\n\nlet counter = Arc::new(Mutex::new(0));\nlet mut handles = vec![];\n\nfor _ in 0..10 {\n    let counter = Arc::clone(&counter);\n    handles.push(thread::spawn(move || {\n        let mut num = counter.lock().unwrap(); // MutexGuard: unlocks when dropped\n        *num += 1;\n    }));\n}\nfor handle in handles {\n    handle.join().unwrap();\n}\nprintln!(\"Result: {}\", *counter.lock().unwrap()); // 10\n# }",
+      "out": "Result: 10"
+    }
+  ],
+  "quiz": [
+    {
+      "code": "use std::thread;\nlet v = vec![1, 2, 3];\nlet handle = thread::spawn(|| println!(\"{v:?}\"));\nhandle.join().unwrap();",
+      "opts": [
+        "Yes, it prints [1, 2, 3]",
+        "No: E0373, the closure may outlive the function but borrows `v`",
+        "No: E0382, `v` is used after being moved into the thread"
+      ],
+      "ok": 1,
+      "why": "thread::spawn requires a 'static closure, and this one only borrows v. join comes later, but the compiler doesn't reason about that; add `move`."
+    },
+    {
+      "code": "let mut data = vec![1, 2, 3];\nstd::thread::scope(|s| {\n    s.spawn(|| data.push(4));\n});\nprintln!(\"{data:?}\");",
+      "opts": [
+        "Yes, it prints [1, 2, 3, 4]",
+        "No: E0373, the closure may outlive the function but borrows `data`",
+        "No: E0499, `data` is borrowed mutably by another thread"
+      ],
+      "ok": 0,
+      "why": "Scoped threads are guaranteed to finish before scope returns, so they may borrow locals, even mutably, without move or Arc. One thread holding the only &mut is fine."
+    }
+  ],
+  "exercise": {
+    "title": "Exercise 16.1: threads, locks and channels",
+    "intro": "Fix three small concurrent functions: give each thread what it owns, share a counter safely, and gather results over a channel.",
+    "tasks": [
+      "parallel_sum spawns one thread per chunk and adds up their results",
+      "count_hits shares one counter between threads using types that are safe to send",
+      "collect_messages gathers one message from each worker over a channel, sorted"
+    ],
+    "starter": "use std::cell::RefCell;\nuse std::rc::Rc;\nuse std::sync::mpsc;\nuse std::thread;\n\n// Task 1: doesn't compile. Each thread must own its chunk.\npub fn parallel_sum(chunks: Vec<Vec<u64>>) -> u64 {\n    let mut handles = Vec::new();\n    for chunk in &chunks {\n        handles.push(thread::spawn(|| chunk.iter().sum::<u64>()));\n    }\n    handles.into_iter().map(|h| h.join().unwrap()).sum()\n}\n\n// Task 2: doesn't compile. Rc and RefCell can't cross threads.\npub fn count_hits(workers: usize, hits_each: usize) -> usize {\n    let counter = Rc::new(RefCell::new(0));\n    let mut handles = Vec::new();\n    for _ in 0..workers {\n        let counter = Rc::clone(&counter);\n        handles.push(thread::spawn(move || {\n            for _ in 0..hits_each {\n                *counter.borrow_mut() += 1;\n            }\n        }));\n    }\n    for h in handles {\n        h.join().unwrap();\n    }\n    *counter.borrow()\n}\n\n// Task 3: spawn `workers` threads; worker i sends \"worker {i}\".\n// Return all messages, sorted. Make sure the receiving loop ends.\npub fn collect_messages(workers: usize) -> Vec<String> {\n    let (tx, rx) = mpsc::channel::<String>();\n    todo!()\n}\n\nfn main() {}\n",
+    "tests": "\n#[cfg(test)]\nmod tests {\n    use super::*;\n\n    #[test]\n    fn task_1_parallel_sum() {\n        assert_eq!(parallel_sum(vec![vec![1, 2, 3], vec![10, 20], vec![]]), 36);\n        assert_eq!(parallel_sum(vec![]), 0);\n    }\n\n    #[test]\n    fn task_2_count_hits() {\n        assert_eq!(count_hits(8, 1000), 8000);\n        assert_eq!(count_hits(0, 5), 0);\n    }\n\n    #[test]\n    fn task_3_collect_messages() {\n        assert_eq!(collect_messages(3), vec![\"worker 0\", \"worker 1\", \"worker 2\"]);\n        assert!(collect_messages(0).is_empty());\n    }\n}\n",
+    "solution": "use std::sync::mpsc;\nuse std::sync::{Arc, Mutex};\nuse std::thread;\n\npub fn parallel_sum(chunks: Vec<Vec<u64>>) -> u64 {\n    let mut handles = Vec::new();\n    for chunk in chunks {\n        handles.push(thread::spawn(move || chunk.iter().sum::<u64>()));\n    }\n    handles.into_iter().map(|h| h.join().unwrap()).sum()\n}\n\npub fn count_hits(workers: usize, hits_each: usize) -> usize {\n    let counter = Arc::new(Mutex::new(0));\n    let mut handles = Vec::new();\n    for _ in 0..workers {\n        let counter = Arc::clone(&counter);\n        handles.push(thread::spawn(move || {\n            for _ in 0..hits_each {\n                *counter.lock().unwrap() += 1;\n            }\n        }));\n    }\n    for h in handles {\n        h.join().unwrap();\n    }\n    *counter.lock().unwrap()\n}\n\npub fn collect_messages(workers: usize) -> Vec<String> {\n    let (tx, rx) = mpsc::channel::<String>();\n    for i in 0..workers {\n        let tx = tx.clone();\n        thread::spawn(move || tx.send(format!(\"worker {i}\")).unwrap());\n    }\n    drop(tx);\n    let mut messages: Vec<String> = rx.iter().collect();\n    messages.sort();\n    messages\n}\n\nfn main() {}\n",
+    "hints": [
+      "Task 1: iterate over chunks by value instead of by reference, and make the closure take ownership of its chunk.",
+      "Task 2: swap each single-threaded type for its thread-safe counterpart: one for shared ownership, one for the lock. Then use lock() where the code calls borrow_mut() and borrow().",
+      "Task 3: give each thread its own clone of tx. The loop over rx only ends when every sender is gone, including the original tx."
+    ]
+  }
+}

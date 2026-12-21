@@ -1,0 +1,100 @@
+{
+ "n": 6,
+ "blocks": [
+  {
+   "i": 0,
+   "lang": "rust",
+   "kind": "run",
+   "title": "An enum whose variants carry different data",
+   "sub": "Four variants with four shapes, and one match that handles each. The hidden main prints a description of every variant.",
+   "code": "enum Message {\n    Quit,                       // no data\n    Move { x: i32, y: i32 },    // named fields, like a struct\n    Write(String),              // one value\n    ChangeColor(i32, i32, i32), // several values\n}\n\nimpl Message {\n    fn describe(&self) -> String {\n        match self {\n            Message::Quit => String::from(\"quit\"),\n            Message::Move { x, y } => format!(\"move to {x},{y}\"),\n            Message::Write(text) => format!(\"write {text}\"),\n            Message::ChangeColor(r, g, b) => format!(\"color {r} {g} {b}\"),\n        }\n    }\n}\n# fn main() {\n#     let messages = [\n#         Message::Quit,\n#         Message::Move { x: 3, y: 4 },\n#         Message::Write(String::from(\"hi\")),\n#         Message::ChangeColor(255, 0, 128),\n#     ];\n#     for m in &messages {\n#         println!(\"{}\", m.describe());\n#     }\n# }",
+   "out": "quit\nmove to 3,4\nwrite hi\ncolor 255 0 128\n"
+  },
+  {
+   "i": 1,
+   "lang": "rust",
+   "kind": "run",
+   "title": "How Option is defined",
+   "sub": "Option is an ordinary generic enum, not a language feature. This local copy compiles, and the hidden main uses it like the real one.",
+   "code": "enum Option<T> {\n    None,\n    Some(T),\n}\n# fn main() {\n#     let found: Option<u32> = Option::Some(42);\n#     let missing: Option<u32> = Option::None;\n#     for value in [found, missing] {\n#         match value {\n#             Option::Some(n) => println!(\"got {n}\"),\n#             Option::None => println!(\"nothing\"),\n#         }\n#     }\n# }",
+   "out": "got 42\nnothing\n"
+  },
+  {
+   "i": 2,
+   "lang": "rust",
+   "kind": "run",
+   "title": "Matching on an Option and on numbers",
+   "sub": "plus_one unpacks Some and passes None through; roll matches literal values with _ as the catch-all. The hidden main calls both.",
+   "code": "fn plus_one(x: Option<i32>) -> Option<i32> {\n    match x {\n        None => None,\n        Some(i) => Some(i + 1), // binds the inner value to i\n    }\n}\n\nfn roll(n: u8) -> &'static str {\n    match n {\n        3 => \"hat\",\n        7 => \"lose hat\",\n        _ => \"nothing\", // catch-all that ignores the value; `other =>` would bind it\n    }\n}\n# fn main() {\n#     println!(\"{:?} {:?}\", plus_one(Some(5)), plus_one(None));\n#     println!(\"{} / {} / {}\", roll(3), roll(7), roll(9));\n# }",
+   "out": "Some(6) None\nhat / lose hat / nothing\n"
+  },
+  {
+   "i": 3,
+   "lang": "rust",
+   "kind": "run",
+   "title": "if let and let...else",
+   "sub": "if let runs a block only when the pattern matches; let...else is a guard clause that must leave when it doesn’t. Hidden lines set config_max and call parse_port twice.",
+   "code": "# fn main() {\n# let config_max: Option<u8> = Some(3);\nif let Some(max) = config_max {\n    println!(\"The maximum is configured to be {max}\");\n} // there's an optional `else`\n\nfn parse_port(s: &str) -> u16 {\n    let Ok(port) = s.parse::<u16>() else {\n        return 8080; // the else block must leave: return, break, continue or panic\n    };\n    port // port is in scope for the rest of the function\n}\n# println!(\"{} {}\", parse_port(\"443\"), parse_port(\"not a port\"));\n# }",
+   "out": "The maximum is configured to be 3\n443 8080\n"
+  },
+  {
+   "i": 4,
+   "lang": "rust",
+   "kind": "run",
+   "title": "A plain if versus if let",
+   "sub": "is_some() tests but leaves you to unwrap by hand; if let tests and unpacks in one step. The first if is commented out because it doesn’t compile.",
+   "code": "# fn main() {\nlet config_max: Option<u8> = Some(3);\n\n// if config_max { }               // error: expected bool, found Option<u8>\nif config_max.is_some() {          // a normal if: works, but gives you no `max`\n    let max = config_max.unwrap(); // you unpack by hand, and could forget the check\n}\n\nif let Some(max) = config_max {    // test + unpack together; max is a u8 in here\n    println!(\"{max}\");\n}\n# }",
+   "out": "3\n"
+  },
+  {
+   "i": 5,
+   "lang": "rust",
+   "kind": "run",
+   "title": "One variant per state",
+   "sub": "Each order state carries only the data that state has, so a shipped order without tracking can’t be built. The hidden main describes one order of each kind.",
+   "code": "enum Order {\n    Draft,\n    Paid { paid_at: u64 },\n    Shipped { paid_at: u64, tracking: String },\n    Cancelled { reason: String },\n}\n# fn main() {\n#     let orders = [\n#         Order::Draft,\n#         Order::Paid { paid_at: 1_766_000_000 },\n#         Order::Shipped { paid_at: 1_766_000_000, tracking: String::from(\"1Z999\") },\n#         Order::Cancelled { reason: String::from(\"out of stock\") },\n#     ];\n#     for order in &orders {\n#         let line = match order {\n#             Order::Draft => String::from(\"draft\"),\n#             Order::Paid { paid_at } => format!(\"paid at {paid_at}\"),\n#             Order::Shipped { tracking, .. } => format!(\"shipped, tracking {tracking}\"),\n#             Order::Cancelled { reason } => format!(\"cancelled: {reason}\"),\n#         };\n#         println!(\"{line}\");\n#     }\n# }",
+   "out": "draft\npaid at 1766000000\nshipped, tracking 1Z999\ncancelled: out of stock\n"
+  }
+ ],
+ "quiz": [
+  {
+   "code": "enum Status { Active, Banned, Pending }\n\nlet s = Status::Pending;\nlet label = match s {\n    Status::Active => \"ok\",\n    Status::Banned => \"blocked\",\n};",
+   "opts": [
+    "Yes: Pending matches nothing, so label is empty",
+    "No: E0004, non-exhaustive patterns: Status::Pending not covered",
+    "No: E0308, match arms have incompatible types"
+   ],
+   "ok": 1,
+   "why": "E0004: every match must cover every variant. Add a Status::Pending arm, or a _ arm if you really mean everything else."
+  },
+  {
+   "code": "let price: Option<u32> = Some(10);\nlet total = price.unwrap_or(0) + 5;\nprintln!(\"{total}\");",
+   "opts": [
+    "Yes, it compiles and prints 15",
+    "No: E0369, you can’t add to an Option<u32>",
+    "No: E0308, unwrap_or needs a u32, not 0"
+   ],
+   "ok": 0,
+   "why": "It compiles. unwrap_or turns the Option<u32> into a plain u32 (10 here, 0 if it were None), and a u32 can be added to. Adding to price directly would be E0369."
+  }
+ ],
+ "exercise": {
+  "title": "Exercise 6.1: payments as an enum",
+  "intro": "Handle every payment type, match on text, and replace panics and Option arithmetic with patterns.",
+  "tasks": [
+   "describe covers every variant",
+   "discount matches the voucher code",
+   "tip_percent falls back to 10 on bad input",
+   "total adds an optional fee"
+  ],
+  "starter": "enum Payment {\n    Card { last4: String },\n    Cash,\n    Voucher(String),\n}\n\n// Task 1: \"card ending 4242\", \"cash\" or \"voucher SPRING\".\nfn describe(p: &Payment) -> String {\n    match p {\n        Payment::Card { last4 } => format!(\"card ending {last4}\"),\n        Payment::Cash => String::from(\"cash\"),\n    }\n}\n\n// Task 2: the voucher \"SPRING\" is worth 10, any other voucher 0,\n//         and other payments 0.\nfn discount(p: &Payment) -> u32 {\n    match p {\n        Payment::Voucher(code) => match code {\n            \"SPRING\" => 10,\n            _ => 0,\n        },\n        _ => 0,\n    }\n}\n\n// Task 3: parse a tip like \"15\". Bad input means the default, 10.\nfn tip_percent(input: &str) -> u32 {\n    let pct: u32 = input.trim().parse().unwrap();\n    pct\n}\n\n// Task 4: add the fee if there is one.\nfn total(amount: u32, fee: Option<u32>) -> u32 {\n    amount + fee\n}\n",
+  "tests": "\n#[cfg(test)]\nmod tests {\n    use super::*;\n\n    #[test]\n    fn task_1_describe_every_variant() {\n        assert_eq!(describe(&Payment::Card { last4: String::from(\"4242\") }), \"card ending 4242\");\n        assert_eq!(describe(&Payment::Cash), \"cash\");\n        assert_eq!(describe(&Payment::Voucher(String::from(\"SPRING\"))), \"voucher SPRING\");\n    }\n\n    #[test]\n    fn task_2_discount() {\n        assert_eq!(discount(&Payment::Voucher(String::from(\"SPRING\"))), 10);\n        assert_eq!(discount(&Payment::Voucher(String::from(\"WINTER\"))), 0);\n        assert_eq!(discount(&Payment::Cash), 0);\n    }\n\n    #[test]\n    fn task_3_tip_defaults_on_bad_input() {\n        assert_eq!(tip_percent(\" 15 \"), 15);\n        assert_eq!(tip_percent(\"lots\"), 10);\n        assert_eq!(tip_percent(\"\"), 10);\n    }\n\n    #[test]\n    fn task_4_total_with_optional_fee() {\n        assert_eq!(total(100, Some(5)), 105);\n        assert_eq!(total(100, None), 100);\n    }\n}\n",
+  "solution": "enum Payment {\n    Card { last4: String },\n    Cash,\n    Voucher(String),\n}\n\nfn describe(p: &Payment) -> String {\n    match p {\n        Payment::Card { last4 } => format!(\"card ending {last4}\"),\n        Payment::Cash => String::from(\"cash\"),\n        Payment::Voucher(code) => format!(\"voucher {code}\"),\n    }\n}\n\nfn discount(p: &Payment) -> u32 {\n    match p {\n        Payment::Voucher(code) => match code.as_str() {\n            \"SPRING\" => 10,\n            _ => 0,\n        },\n        _ => 0,\n    }\n}\n\nfn tip_percent(input: &str) -> u32 {\n    let Ok(pct) = input.trim().parse::<u32>() else {\n        return 10;\n    };\n    pct\n}\n\nfn total(amount: u32, fee: Option<u32>) -> u32 {\n    amount + fee.unwrap_or(0)\n}\n",
+  "hints": [
+   "Task 1: the compiler lists the variant with no arm. Add it, binding the code inside the Voucher.",
+   "Task 2: code is a &String, and a String doesn’t match string literals. Match on a &str view of it instead.",
+   "Task 3: unwrap panics on bad input. A let ... else can bind the Ok value and return the default otherwise.",
+   "Task 4: you can’t add an Option<u32> to a u32. Turn it into a plain number first, with 0 when there’s no fee."
+  ]
+ }
+}
