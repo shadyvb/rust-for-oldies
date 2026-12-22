@@ -139,7 +139,7 @@ function initQuiz(host, n, Q){
 /* ---------- exercise ---------- */
 function initExercise(sec, n, EX){
   const T = EX.tasks;
-  sec.innerHTML = '<div class="head"><h3 id="exTitle">' + esc(EX.title) + '</h3><div>' + esc(EX.intro) + ' Hidden tests check each task.</div><ul class="tasks"></ul></div>' +
+  sec.innerHTML = '<div class="head"><h3 id="exTitle">' + esc(EX.title) + '</h3><div>' + esc(EX.intro) + (/hidden tests/i.test(EX.intro) ? '' : ' Hidden tests check each task.') + '</div><ul class="tasks"></ul></div>' +
     '<div class="exEd"></div><div class="bar"><button class="go" data-a="check" title="Check (Ctrl+Enter)">Check</button><button data-a="hint">Hint</button><button data-a="sol">Show solution</button><button data-a="reset">Reset</button><a class="btn" target="_blank" rel="noopener">Open in Playground</a></div><div class="hints"></div><pre class="outp" hidden></pre>';
   const cm = editor($(".exEd", sec), store.get("ex:" + n) ?? EX.starter);
   const out = $(".outp", sec), link = $("a.btn", sec), check = $('[data-a=check]', sec), hintBtn = $('[data-a=hint]', sec);
