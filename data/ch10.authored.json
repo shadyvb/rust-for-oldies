@@ -43,7 +43,7 @@
       "kind": "error",
       "title": "Using the result after its source is dropped",
       "sub": "string2 dies at the end of the inner block while result may still point into it. This fails to compile on purpose with E0597.",
-      "code": "fn main() {\n    let string1 = String::from(\"long string is long\");\n    let result;\n    {\n        let string2 = String::from(\"xyz\");\n        result = longest(string1.as_str(), string2.as_str());\n    }\n    println!(\"The longest string is {result}\"); // error[E0597]\n    }\n\n    fn longest<'a>(x: &'a str, y: &'a str) -> &'a str {\n        if x.len() > y.len() { x } else { y }\n}",
+      "code": "fn main() {\n    let string1 = String::from(\"long string is long\");\n    let result;\n    {\n        let string2 = String::from(\"xyz\");\n        result = longest(string1.as_str(), string2.as_str());\n    }\n    println!(\"The longest string is {result}\"); // error[E0597]\n}\n\nfn longest<'a>(x: &'a str, y: &'a str) -> &'a str {\n    if x.len() > y.len() { x } else { y }\n}",
       "out": "error[E0597]: `string2` does not live long enough\n --> src/main.rs:6:44\n  |\n5 |         let string2 = String::from(\"xyz\");\n  |             ------- binding `string2` declared here\n6 |         result = longest(string1.as_str(), string2.as_str());\n  |                                            ^^^^^^^ borrowed value does not live long enough\n7 |     }\n  |     - `string2` dropped here while still borrowed\n8 |     println!(\"The longest string is {result}\"); // error[E0597]\n  |                                      ------ borrow later used here\n\nerror: aborting due to 1 previous error\n\nFor more information about this error, try `rustc --explain E0597`.\n"
     }
   ],
