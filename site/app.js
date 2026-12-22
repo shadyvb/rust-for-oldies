@@ -170,12 +170,13 @@ let railLinks = [], railTargets = [];
 function drawRail(d){
   const items = d.toc || [];
   rail.hidden = !items.length;
-  $("ol", rail).innerHTML = items.map(t => '<li><a href="' + esc(location.hash || "#home") + '" data-to="' + esc(t.id) + '">' + esc(t.label) + '</a></li>').join("");
+  $("ol", rail).innerHTML = items.map(t => '<li><a href="' + esc(hashFor(d.n, t.id)) + '" data-to="' + esc(t.id) + '">' + esc(t.label) + '</a></li>').join("");
   railLinks = [...rail.querySelectorAll("a")];
   railTargets = railLinks.map(a => document.getElementById(a.dataset.to)).filter(Boolean);
   markRail();
 }
-rail.addEventListener("click", e => { const a = e.target.closest("a[data-to]"); if(!a) return; e.preventDefault(); document.getElementById(a.dataset.to)?.scrollIntoView({behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth"}); });
+const smooth = () => matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth";
+rail.addEventListener("click", e => { const a = e.target.closest("a[data-to]"); if(!a) return; e.preventDefault(); history.replaceState(null, "", a.getAttribute("href")); document.getElementById(a.dataset.to)?.scrollIntoView({behavior: smooth()}); });
 function markRail(){
   if(!railTargets.length) return;
   let cur = railTargets[0];
@@ -192,7 +193,23 @@ async function load(n){
   if(!r.ok) throw new Error("HTTP " + r.status);
   return cache[n] = await r.json();
 }
-const routeNum = () => { const m = location.hash.match(/^#ch-(\d{1,2})$/); const n = m ? +m[1] : 0; return n >= 0 && n <= COUNT ? n : 0; };
+const parseHash = () => { const m = location.hash.match(/^#(?:ch-(\d{1,2})|home)(?:\/([A-Za-z0-9-]+))?$/); const n = m && m[1] ? +m[1] : 0; return {n: n >= 0 && n <= COUNT ? n : 0, part: m && m[2] || ""}; };
+const routeNum = () => parseHash().n;
+const SITE = location.origin + location.pathname;
+const hashFor = (n, part) => "#" + (n ? "ch-" + n : "home") + (part ? "/" + part : "");
+const CANON = "https://shadyvb.github.io/rust-for-oldies/";
+const mdUrl = n => CANON + "md/ch" + pad(n) + ".md";
+const flash = (btn, text) => { const old = btn.dataset.label || btn.textContent; btn.dataset.label = old; btn.textContent = text; setTimeout(() => { btn.textContent = old; }, 1600); };
+async function copyText(text, btn){ try{ await navigator.clipboard.writeText(text); flash(btn, "Copied"); }catch(e){ flash(btn, "Couldn’t copy"); } }
+const ICON_LINK = '<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M8.5 11.5a3.5 3.5 0 0 0 5 0l2.5-2.5a3.5 3.5 0 0 0-5-5l-1 1M11.5 8.5a3.5 3.5 0 0 0-5 0L4 11a3.5 3.5 0 0 0 5 5l1-1" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg>';
+const ICON_ASK = '<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3.5 4.5h13v8.5h-6l-3.5 3v-3h-3.5z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/><path d="M10 6.6l.7 1.9 1.9.7-1.9.7-.7 1.9-.7-1.9-1.9-.7 1.9-.7z" fill="currentColor"/></svg>';
+function askUrl(n, title, part, label){
+  const where = n ? "chapter " + n + " (" + title + "), section “" + label + "”" : "the introduction, section “" + label + "”";
+  const prompt = "I’m learning Rust with “Rust for PHP and JS engineers”, a condensed Rust Book for developers who know PHP and JavaScript. " +
+    "I’m reading " + where + ".\n\nThe chapter as Markdown: " + mdUrl(n) + "\nThe section on the site: " + CANON + hashFor(n, part) +
+    "\n\nPlease read that section, then help me understand it. Use PHP or JavaScript comparisons where they help. My question: ";
+  return "https://claude.ai/new?q=" + encodeURIComponent(prompt);
+}
 
 function opening(d){
   const n = d.n;
@@ -200,13 +217,15 @@ function opening(d){
     return '<div class="opening"><h1>Rust for PHP and JS engineers</h1>' +
       '<p class="lede">The official Rust Book, chapter for chapter, at about a quarter of the length. It keeps only what’s new to engineers who already know PHP or JavaScript well, and every chapter has code you can run, a short quiz and an exercise.</p>' +
       '<p class="meta">21 chapters, 57 runnable samples, 42 quiz questions and 21 exercises.</p>' +
-      '<div class="btnrow"><a class="btn go" href="#ch-1">Start with chapter 1</a></div></div>' +
+      '<div class="btnrow"><a class="btn go" href="#ch-1">Start with chapter 1</a></div>' +
+      '<p class="aimeta">For AI agents: <a href="llms.txt">llms.txt</a> lists every chapter as Markdown, and <a href="llms-full.txt">llms-full.txt</a> is the whole book in one file. Every section has a link button and an Ask Claude button.</p></div>' +
       '<h2 id="chapters">Chapters</h2><ol class="chlist">' + SHORT.slice(1).map((s, i) => '<li><a href="#ch-' + (i + 1) + '"><span class="num">' + (i + 1) + '</span><span>' + esc(s) + '</span></a></li>').join("") + '</ol>';
   }
   const runs = d.blocks.filter(b => b.kind !== "static").length;
   const title = d.title.replace(/^Chapter \d+:\s*/, "");
   return '<div class="opening"><h1>' + esc(title) + '</h1>' + (d.lede ? '<p class="lede">' + d.lede + '</p>' : '') +
-    '<p class="meta">Chapter ' + n + ' of ' + COUNT + '. ' + (runs ? runs + (runs === 1 ? " runnable sample" : " runnable samples") + ", a quiz and an exercise." : "A quiz and an exercise.") + '</p></div>';
+    '<p class="meta">Chapter ' + n + ' of ' + COUNT + '. ' + (runs ? runs + (runs === 1 ? " runnable sample" : " runnable samples") + ", a quiz and an exercise." : "A quiz and an exercise.") + '</p>' +
+    '<p class="aimeta">For AI agents: <a href="md/ch' + pad(n) + '.md">this chapter as Markdown</a> · <button type="button" class="mdcopy">Copy chapter as Markdown</button></p></div>';
 }
 
 function footer(d){
@@ -216,10 +235,38 @@ function footer(d){
     (next ? '<a class="next" href="#' + next[0] + '"><span>Next</span>' + esc(next[1]) + '</a>' : '') + '</nav>';
 }
 
+let shown = -1;
+function decorate(d){
+  const n = d.n, title = d.title.replace(/^Chapter \d+:\s*/, "");
+  main.querySelectorAll("h2[id]").forEach(h => {
+    const label = h.textContent.trim(), tools = document.createElement("span");
+    tools.className = "htools";
+    tools.innerHTML = '<a class="hlink" href="' + esc(hashFor(n, h.id)) + '" title="Copy a link to this section" aria-label="Copy a link to “' + esc(label) + '”">' + ICON_LINK + '</a>' +
+      '<a class="hask" href="' + esc(askUrl(n, title, h.id, label)) + '" target="_blank" rel="noopener" title="Open a Claude chat about this section">' + ICON_ASK + '<span>Ask Claude</span></a>';
+    h.append(tools);
+  });
+  main.querySelectorAll(".play[data-b]").forEach(el => {
+    const part = "sample-" + (+el.dataset.b + 1); el.id = part;
+    const bar = $(".bar", el), b = document.createElement("button");
+    b.type = "button"; b.className = "lnk"; b.title = "Copy a link to this sample"; b.innerHTML = ICON_LINK + "<span>Link</span>";
+    b.addEventListener("click", () => { history.replaceState(null, "", hashFor(n, part)); copyText(SITE + hashFor(n, part), b); });
+    bar.insertBefore(b, $(".kind", bar));
+  });
+  const md = $(".mdcopy", main);
+  if(md) md.addEventListener("click", async () => { try{ const r = await fetch("md/ch" + pad(n) + ".md"); if(!r.ok) throw 0; copyText(await r.text(), md); }catch(e){ flash(md, "Couldn’t copy"); } });
+}
+main.addEventListener("click", e => {
+  const a = e.target.closest("a.hlink"); if(!a) return;
+  e.preventDefault(); history.replaceState(null, "", a.getAttribute("href"));
+  copyText(SITE + a.getAttribute("href"), a);
+});
+const goTo = part => { const el = part && document.getElementById(part); if(el) el.scrollIntoView({behavior: "auto"}); else window.scrollTo(0, 0); };
 async function route(){
-  const n = routeNum();
+  const {n, part} = parseHash();
+  if(n === shown && $(".opening", main)){ if(part) document.getElementById(part)?.scrollIntoView({behavior: smooth()}); else window.scrollTo(0, 0); return; }
   drawToc(n);
   where.textContent = n ? "Chapter " + n + " of " + COUNT : "Contents";
+  shown = -1;
   main.innerHTML = '<p class="loading">Loading…</p>';
   let d;
   try{ d = await load(n); }
@@ -228,13 +275,15 @@ async function route(){
   document.title = (n ? n + ". " + SHORT[n] + " · " : "") + "Rust for PHP and JS engineers";
   main.innerHTML = opening(d) + d.html + footer(d);
   $("#credit").innerHTML = (d.official ? 'Condensed from <a href="' + esc(d.official) + '">The Rust Programming Language, chapter ' + n + '</a>' : 'Condensed from <a href="https://doc.rust-lang.org/stable/book/">The Rust Programming Language</a>') +
-    ' (MIT or Apache-2.0). Not affiliated with or endorsed by the Rust Foundation. Code runs on the public <a href="https://play.rust-lang.org/">Rust Playground</a>. Exercises and quizzes are original to this site.';
+    ' (MIT or Apache-2.0). Not affiliated with or endorsed by the Rust Foundation. Code runs on the public <a href="https://play.rust-lang.org/">Rust Playground</a>. Exercises and quizzes are original to this site. Plain text for AI agents: <a href="llms.txt">llms.txt</a>.';
   main.querySelectorAll(".play[data-b]").forEach(el => { const i = +el.dataset.b; initBlock(el, d.blocks[i], n + ":" + i); });
   const perm = $('[data-widget=perm]', main); if(perm) initPerm(perm);
   const qz = $(".quizzes", main); if(qz && d.quiz?.length) initQuiz(qz, n, d.quiz);
   const ex = $("section.ex", main); if(ex && d.exercise) initExercise(ex, n, d.exercise);
+  decorate(d);
   drawRail(d);
-  window.scrollTo(0, 0);
+  shown = n;
+  goTo(parseHash().part);
 }
 addEventListener("hashchange", route);
 route();

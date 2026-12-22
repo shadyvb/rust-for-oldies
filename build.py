@@ -99,6 +99,7 @@ def build(n):
     md, fences = split_fences(md)
     auth = site_obj(json.loads((AUTH / f"ch{n:02d}.authored.json").read_text())) if n else {"blocks": []}
     assert len(auth["blocks"]) == len(fences), (n, len(auth["blocks"]), len(fences))
+    md_split = md
     h = pandoc(md)
 
     # code blocks -> placeholders the page renders
@@ -189,7 +190,78 @@ def build(n):
     data = {"n": n, "title": title, "short": SHORT[n], "lede": lede, "html": h, "toc": toc, "official": official,
             "blocks": blocks, "quiz": auth.get("quiz", []), "exercise": auth.get("exercise")}
     (OUT / f"ch{n:02d}.json").write_text(json.dumps(data, ensure_ascii=False))
+    write_md(n, data, md_split)
     return data
+
+
+# ---------- plain Markdown copies for AI agents ----------
+BASE = "https://shadyvb.github.io/rust-for-oldies/"
+MD = ROOT / "site" / "md"
+MD.mkdir(parents=True, exist_ok=True)
+
+def link(n, part=""):
+    return BASE + "#" + (f"ch-{n}" if n else "home") + (f"/{part}" if part else "")
+
+def fence(lang, text):
+    ticks = "````" if "```" in text else "```"
+    return f"{ticks}{lang}\n{text}\n{ticks}"
+
+def write_md(n, d, md_split):
+    out = [f"# {d['title']}", "", f"Part of *Rust for PHP and JS engineers*, a condensed Rust Book with PHP and JS comparisons. "
+           f"Interactive version with runnable code: {link(n)}"]
+    if d["official"]:
+        out.append(f"Official Rust Book chapter: {d['official']}")
+    out.append("")
+    heads = [t["id"] for t in d["toc"] if t["id"] not in ("check", "practice")]
+    hi = 0
+    for line in md_split.split("\n"):
+        m = re.match(r"^@@BLOCK(\d+)@@$", line.strip())
+        if m:
+            i = int(m.group(1)); b = d["blocks"][i]
+            out.append(f"**Sample {i + 1}: {b['title']}** ({link(n, f'sample-{i + 1}')})")
+            out.append(""); out.append(b["sub"]); out.append("")
+            out.append(fence(b["lang"], b["code"]))
+            if b["kind"] == "run" and b["out"].strip():
+                out += ["", "Output:", "", fence("text", b["out"].rstrip("\n"))]
+            elif b["kind"] == "error" and b["out"].strip():
+                out += ["", "This sample fails to compile on purpose. Compiler output:", "", fence("text", b["out"].rstrip("\n"))]
+            continue
+        out.append(line)
+        if re.match(r"^## ", line) and hi < len(heads):
+            out += ["", f"Link to this section: {link(n, heads[hi])}"]
+            hi += 1
+    if n and d.get("quiz"):
+        out += ["", "## Check yourself", "", f"Link to this section: {link(n, 'check')}", ""]
+        for k, q in enumerate(d["quiz"], 1):
+            out += [f"**Question {k}: does this compile?**", "", fence("rust", q["code"]), ""]
+            out += [f"{chr(65 + j)}. {o}" for j, o in enumerate(q["opts"])]
+            out += ["", f"Answer: {chr(65 + q['ok'])}. {q['why']}", ""]
+    ex = d.get("exercise")
+    if n and ex:
+        out += ["", "## Practice", "", f"Link to this section: {link(n, 'practice')}", "", f"### {ex['title']}", "", ex["intro"], ""]
+        out += [f"{k}. {t}" for k, t in enumerate(ex["tasks"], 1)]
+        out += ["", "Starter code:", "", fence("rust", ex["starter"].rstrip("\n")), "",
+                "Tests that check it (hidden on the site):", "", fence("rust", ex["tests"].strip("\n")), "", "Hints:", ""]
+        out += [f"- {h}" for h in ex["hints"]]
+    text = re.sub(r"\n{3,}", "\n\n", "\n".join(out)).strip() + "\n"
+    (MD / f"ch{n:02d}.md").write_text(text)
+    return text
+
+def write_llms():
+    chapters = [(n, json.loads((OUT / f"ch{n:02d}.json").read_text())) for n in range(22)]
+    idx = ["# Rust for PHP and JS engineers", "",
+           "> The official Rust Book, chapter for chapter, at about a quarter of the length, for engineers who already know PHP or JavaScript. "
+           "Each chapter has PHP and JS comparisons, gotchas, runnable samples, a short quiz and an exercise.", "",
+           f"Interactive site: {BASE}", "",
+           "Each chapter below is plain Markdown. Every section and code sample in it carries a link to the same spot on the interactive site.",
+           f"The whole book in one file: {BASE}llms-full.txt", "", "## Chapters", ""]
+    for n, d in chapters:
+        desc = re.sub('<[^>]+>', '', html.unescape(d['lede'])) or "How the book is organised, what each chapter covers, and how to use it with Rustlings."
+        if len(desc) > 200: desc = desc[:197].rsplit(" ", 1)[0] + "…"
+        idx.append(f"- [{('How to read this' if not n else str(n) + '. ' + d['short'])}]({BASE}md/ch{n:02d}.md): {desc}")
+    (ROOT / "site" / "llms.txt").write_text("\n".join(idx) + "\n")
+    full = "\n\n---\n\n".join((MD / f"ch{n:02d}.md").read_text() for n, _ in chapters)
+    (ROOT / "site" / "llms-full.txt").write_text(full)
 
 
 if __name__ == "__main__":
@@ -199,3 +271,4 @@ if __name__ == "__main__":
         total += len(d["blocks"])
         print(n, len(d["blocks"]), len(d["toc"]), len(d["html"]))
     print("blocks", total)
+    write_llms()
