@@ -7,7 +7,7 @@
       "kind": "run",
       "title": "let, let mut, const and shadowing",
       "sub": "Four ways to name a value. The last two lines reuse the name spaces for a value of a different type.",
-      "code": "const THREE_HOURS_IN_SECONDS: u32 = 60 * 60 * 3; // compile-time, type required\n\nfn main() {\n    let x = 5;        // immutable\n    let mut y = 5;    // mutable\n    y += 1;\n\n\n    let spaces = \"   \";\n    let spaces = spaces.len(); // shadowing: new binding, new type\n    println!(\"x = {x}, y = {y}, const = {THREE_HOURS_IN_SECONDS}, spaces = {spaces}\");\n}",
+      "code": "const THREE_HOURS_IN_SECONDS: u32 = 60 * 60 * 3; // compile-time, type required\n\nfn main() {\n    let x = 5;        // immutable\n    let mut y = 5;    // mutable\n    y += 1;\n\n    let spaces = \"   \";\n    let spaces = spaces.len(); // shadowing: new binding, new type\n    println!(\"x = {x}, y = {y}, const = {THREE_HOURS_IN_SECONDS}, spaces = {spaces}\");\n}",
       "out": "x = 5, y = 6, const = 10800, spaces = 3\n"
     },
     {

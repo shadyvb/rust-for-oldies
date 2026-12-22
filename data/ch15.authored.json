@@ -7,7 +7,7 @@
       "kind": "run",
       "title": "Box on the heap, and a recursive enum",
       "sub": "A boxed i32, and a cons list that compiles only because each tail sits in a Box. The main function builds the list 1, 2 and adds it up.",
-      "code": "enum List {\n    Cons(i32, Box<List>),  // without the Box: error[E0072]: recursive type `List` has infinite size\n    Nil,\n}\nfn sum(list: &List) -> i32 {\n    match list {\n        List::Cons(v, rest) => v + sum(rest),\n        List::Nil => 0,\n    }\n}\n\nfn main() {\n    let b = Box::new(5);    // the i32 lives on the heap; freed when b goes out of scope\n\n\n    let list = List::Cons(1, Box::new(List::Cons(2, Box::new(List::Nil))));\n    println!(\"b = {b}, sum of list = {}\", sum(&list));\n}",
+      "code": "enum List {\n    Cons(i32, Box<List>),  // without the Box: error[E0072]: recursive type `List` has infinite size\n    Nil,\n}\nfn sum(list: &List) -> i32 {\n    match list {\n        List::Cons(v, rest) => v + sum(rest),\n        List::Nil => 0,\n    }\n}\n\nfn main() {\n    let b = Box::new(5);    // the i32 lives on the heap; freed when b goes out of scope\n\n    let list = List::Cons(1, Box::new(List::Cons(2, Box::new(List::Nil))));\n    println!(\"b = {b}, sum of list = {}\", sum(&list));\n}",
       "out": "b = 5, sum of list = 3\n"
     },
     {

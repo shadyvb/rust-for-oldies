@@ -34,7 +34,7 @@
       "kind": "run",
       "title": "if let and let...else",
       "sub": "if let runs a block only when the pattern matches; let...else is a guard clause that must leave when it doesn’t. The main function sets config_max and calls parse_port twice.",
-      "code": "fn parse_port(s: &str) -> u16 {\n    let Ok(port) = s.parse::<u16>() else {\n        return 8080; // the else block must leave: return, break, continue or panic\n    };\n    port // port is in scope for the rest of the function\n}\n\nfn main() {\n    let config_max: Option<u8> = Some(3);\n    if let Some(max) = config_max {\n        println!(\"The maximum is configured to be {max}\");\n    } // there's an optional `else`\n\n\n    println!(\"{} {}\", parse_port(\"443\"), parse_port(\"not a port\"));\n}",
+      "code": "fn parse_port(s: &str) -> u16 {\n    let Ok(port) = s.parse::<u16>() else {\n        return 8080; // the else block must leave: return, break, continue or panic\n    };\n    port // port is in scope for the rest of the function\n}\n\nfn main() {\n    let config_max: Option<u8> = Some(3);\n    if let Some(max) = config_max {\n        println!(\"The maximum is configured to be {max}\");\n    } // there's an optional `else`\n\n    println!(\"{} {}\", parse_port(\"443\"), parse_port(\"not a port\"));\n}",
       "out": "The maximum is configured to be 3\n443 8080\n"
     },
     {
