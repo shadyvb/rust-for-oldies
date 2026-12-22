@@ -7,26 +7,26 @@
       "kind": "run",
       "title": "Three ways a closure captures",
       "sub": "One closure borrows list, one borrows it mutably, and the thread's move closure takes ownership. It prints the list from the borrowing closure, then from the thread after the push.",
-      "code": "# use std::thread;\n# fn main() {\nlet add_one = |x: i32| x + 1;                 // types usually inferred\n\nlet mut list = vec![1, 2, 3];\nlet only_borrows = || println!(\"{list:?}\");   // captures &list\nonly_borrows();\nlet mut borrows_mutably = || list.push(7);    // captures &mut list\nborrows_mutably();\n\nthread::spawn(move || println!(\"{list:?}\"))   // `move` takes ownership of list\n    .join()\n    .unwrap();\n# println!(\"add_one(41) = {}\", add_one(41));\n# }",
-      "out": "[1, 2, 3]\n[1, 2, 3, 7]\nadd_one(41) = 42"
+      "code": "use std::thread;\n\nfn main() {\n    let add_one = |x: i32| x + 1;                 // types usually inferred\n\n    let mut list = vec![1, 2, 3];\n    let only_borrows = || println!(\"{list:?}\");   // captures &list\n    only_borrows();\n    let mut borrows_mutably = || list.push(7);    // captures &mut list\n    borrows_mutably();\n\n    thread::spawn(move || println!(\"{list:?}\"))   // `move` takes ownership of list\n        .join()\n        .unwrap();\n    println!(\"add_one(41) = {}\", add_one(41));\n}",
+      "out": "[1, 2, 3]\n[1, 2, 3, 7]\nadd_one(41) = 42\n"
     },
     {
       "i": 1,
       "lang": "rust",
       "kind": "run",
       "title": "Taking and returning closures",
-      "sub": "A generic Fn parameter, a closure returned as impl Fn, and a boxed closure behind dyn Fn. Hidden lines call each one.",
-      "code": "# fn main() {\nfn apply<F: Fn(i32) -> i32>(f: F, x: i32) -> i32 { f(x) }\nfn make_adder(n: i32) -> impl Fn(i32) -> i32 { move |x| x + n }   // return a closure\nfn boxed() -> Box<dyn Fn(i32) -> i32> { Box::new(|x| x * 2) }      // when the type must be named or varies\n# println!(\"apply(|x| x * 10, 4) = {}\", apply(|x| x * 10, 4));\n# let add5 = make_adder(5);\n# println!(\"make_adder(5)(3) = {}\", add5(3));\n# println!(\"boxed()(7) = {}\", boxed()(7));\n# }",
-      "out": "apply(|x| x * 10, 4) = 40\nmake_adder(5)(3) = 8\nboxed()(7) = 14"
+      "sub": "A generic Fn parameter, a closure returned as impl Fn, and a boxed closure behind dyn Fn. The main function calls each one.",
+      "code": "fn apply<F: Fn(i32) -> i32>(f: F, x: i32) -> i32 { f(x) }\nfn make_adder(n: i32) -> impl Fn(i32) -> i32 { move |x| x + n }   // return a closure\nfn boxed() -> Box<dyn Fn(i32) -> i32> { Box::new(|x| x * 2) }      // when the type must be named or varies\n\nfn main() {\n    println!(\"apply(|x| x * 10, 4) = {}\", apply(|x| x * 10, 4));\n    let add5 = make_adder(5);\n    println!(\"make_adder(5)(3) = {}\", add5(3));\n    println!(\"boxed()(7) = {}\", boxed()(7));\n}",
+      "out": "apply(|x| x * 10, 4) = 40\nmake_adder(5)(3) = 8\nboxed()(7) = 14\n"
     },
     {
       "i": 2,
       "lang": "rust",
       "kind": "run",
       "title": "The Iterator trait, simplified",
-      "sub": "The heart of std's Iterator: one associated type and one required method. Hidden lines implement this local copy for a countdown and drive it.",
-      "code": "# fn main() {\npub trait Iterator {\n    type Item;\n    fn next(&mut self) -> Option<Self::Item>;\n    // plus dozens of provided methods built on next()\n}\n# struct Countdown(u32);\n# impl Iterator for Countdown {\n#     type Item = u32;\n#     fn next(&mut self) -> Option<u32> {\n#         if self.0 == 0 {\n#             return None;\n#         }\n#         self.0 -= 1;\n#         Some(self.0 + 1)\n#     }\n# }\n# let mut c = Countdown(3);\n# while let Some(n) = c.next() {\n#     println!(\"{n}\");\n# }\n# }",
-      "out": "3\n2\n1"
+      "sub": "The heart of std's Iterator: one associated type and one required method. The rest implements this local copy for a countdown and drives it.",
+      "code": "pub trait Iterator {\n    type Item;\n    fn next(&mut self) -> Option<Self::Item>;\n    // plus dozens of provided methods built on next()\n}\n\nstruct Countdown(u32);\nimpl Iterator for Countdown {\n    type Item = u32;\n    fn next(&mut self) -> Option<u32> {\n        if self.0 == 0 {\n            return None;\n        }\n        self.0 -= 1;\n        Some(self.0 + 1)\n    }\n}\n\nfn main() {\n    let mut c = Countdown(3);\n    while let Some(n) = c.next() {\n        println!(\"{n}\");\n    }\n}",
+      "out": "3\n2\n1\n"
     },
     {
       "i": 3,
@@ -34,8 +34,8 @@
       "kind": "run",
       "title": "collect builds the type you ask for",
       "sub": "The same collect call produces a Vec, a HashMap and a Result<Vec, _>. The last one stops at \"x\" and returns the parse error.",
-      "code": "# use std::collections::HashMap;\n# fn main() {\n# let v1 = vec![1, 2, 3];\n# let words = vec![\"apple\", \"kiwi\"];\nlet v2: Vec<i32> = v1.iter().map(|x| x + 1).collect();\nlet lens: HashMap<&str, usize> = words.iter().map(|w| (*w, w.len())).collect();\nlet parsed: Result<Vec<i32>, _> = [\"1\", \"2\", \"x\"].iter().map(|s| s.parse::<i32>()).collect();\n// parsed is Err: collecting into Result stops at the first error\n# println!(\"v2 = {v2:?}\");\n# let mut lens: Vec<_> = lens.into_iter().collect(); // HashMap order is random; sort for a stable printout\n# lens.sort();\n# println!(\"lens = {lens:?}\");\n# println!(\"parsed = {parsed:?}\");\n# }",
-      "out": "v2 = [2, 3, 4]\nlens = [(\"apple\", 5), (\"kiwi\", 4)]\nparsed = Err(ParseIntError { kind: InvalidDigit })"
+      "code": "use std::collections::HashMap;\n\nfn main() {\n    let v1 = vec![1, 2, 3];\n    let words = vec![\"apple\", \"kiwi\"];\n    let v2: Vec<i32> = v1.iter().map(|x| x + 1).collect();\n    let lens: HashMap<&str, usize> = words.iter().map(|w| (*w, w.len())).collect();\n    let parsed: Result<Vec<i32>, _> = [\"1\", \"2\", \"x\"].iter().map(|s| s.parse::<i32>()).collect();\n    // parsed is Err: collecting into Result stops at the first error\n    println!(\"v2 = {v2:?}\");\n    let mut lens: Vec<_> = lens.into_iter().collect(); // HashMap order is random; sort for a stable printout\n    lens.sort();\n    println!(\"lens = {lens:?}\");\n    println!(\"parsed = {parsed:?}\");\n}",
+      "out": "v2 = [2, 3, 4]\nlens = [(\"apple\", 5), (\"kiwi\", 4)]\nparsed = Err(ParseIntError { kind: InvalidDigit })\n"
     },
     {
       "i": 4,
@@ -43,8 +43,8 @@
       "kind": "run",
       "title": "A custom iterator in a chain",
       "sub": "Implement next for Counter and every adapter comes free: zip, skip, map, filter and sum. Prints 18.",
-      "code": "# fn main() {\nstruct Counter { count: u32 }\n\nimpl Iterator for Counter {\n    type Item = u32;\n    fn next(&mut self) -> Option<Self::Item> {\n        if self.count < 5 {\n            self.count += 1;\n            Some(self.count)\n        } else {\n            None\n        }\n    }\n}\n\nlet sum: u32 = Counter { count: 0 }\n    .zip(Counter { count: 0 }.skip(1))\n    .map(|(a, b)| a * b)\n    .filter(|x| x % 3 == 0)\n    .sum(); // 18\n# println!(\"{sum}\");\n# }",
-      "out": "18"
+      "code": "struct Counter { count: u32 }\n\nimpl Iterator for Counter {\n    type Item = u32;\n    fn next(&mut self) -> Option<Self::Item> {\n        if self.count < 5 {\n            self.count += 1;\n            Some(self.count)\n        } else {\n            None\n        }\n    }\n}\n\nfn main() {\n    let sum: u32 = Counter { count: 0 }\n        .zip(Counter { count: 0 }.skip(1))\n        .map(|(a, b)| a * b)\n        .filter(|x| x % 3 == 0)\n        .sum(); // 18\n    println!(\"{sum}\");\n}",
+      "out": "18\n"
     }
   ],
   "quiz": [

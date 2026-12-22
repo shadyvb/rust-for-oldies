@@ -7,8 +7,8 @@
       "kind": "run",
       "title": "Testing and binding a value with @",
       "sub": "id_variable @ 3..=7 checks the range and keeps the matched id. Here msg holds id 5.",
-      "out": "Found an id in range: 5",
-      "code": "# fn main() {\n# enum Message {\n#     Hello { id: i32 },\n# }\n# let msg = Message::Hello { id: 5 };\nmatch msg {\n    Message::Hello { id: id_variable @ 3..=7 } => println!(\"Found an id in range: {id_variable}\"),\n    Message::Hello { id: 10..=12 } => println!(\"Found an id in another range\"),\n    Message::Hello { id } => println!(\"Some other id: {id}\"),\n}\n# }"
+      "out": "Found an id in range: 5\n",
+      "code": "enum Message {\n    Hello { id: i32 },\n}\n\nfn main() {\n    let msg = Message::Hello { id: 5 };\n    match msg {\n        Message::Hello { id: id_variable @ 3..=7 } => println!(\"Found an id in range: {id_variable}\"),\n        Message::Hello { id: 10..=12 } => println!(\"Found an id in another range\"),\n        Message::Hello { id } => println!(\"Some other id: {id}\"),\n    }\n}"
     },
     {
       "i": 1,
@@ -16,8 +16,8 @@
       "kind": "run",
       "title": "A name in a pattern is a new variable",
       "sub": "Some(y) doesn't compare against the outer y; it binds a new one. The outer y is untouched.",
-      "out": "matched y = 5\n10",
-      "code": "# fn main() {\nlet x = Some(5);\nlet y = 10;\nmatch x {\n    Some(y) => println!(\"matched y = {y}\"), // matches any Some, binding a NEW y = 5\n    _ => (),\n}\nprintln!(\"{y}\"); // still 10\n# }"
+      "out": "matched y = 5\n10\n",
+      "code": "fn main() {\n    let x = Some(5);\n    let y = 10;\n    match x {\n        Some(y) => println!(\"matched y = {y}\"), // matches any Some, binding a NEW y = 5\n        _ => (),\n    }\n    println!(\"{y}\"); // still 10\n}"
     }
   ],
   "quiz": [

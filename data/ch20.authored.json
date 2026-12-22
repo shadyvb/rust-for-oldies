@@ -6,9 +6,9 @@
       "lang": "rust",
       "kind": "run",
       "title": "Raw pointers and a C function",
-      "sub": "Making raw pointers is safe; dereferencing them and calling C's abs need unsafe. The hidden driver calls abs to show it links.",
-      "out": "r1 is: 5\nnum is now: 6\nabs(-3) from C is: 3",
-      "code": "# fn main() {\nlet mut num = 5;\nlet r1 = &raw const num;   // creating raw pointers is safe\nlet r2 = &raw mut num;\nunsafe {\n    println!(\"r1 is: {}\", *r1);   // dereferencing them isn't\n    *r2 = 6;\n}\n\nunsafe extern \"C\" {               // edition 2024: extern blocks must be marked unsafe\n    fn abs(input: i32) -> i32;\n}\n# println!(\"num is now: {num}\");\n# println!(\"abs(-3) from C is: {}\", unsafe { abs(-3) });\n# }"
+      "sub": "Making raw pointers is safe; dereferencing them and calling C's abs need unsafe. The main function calls abs to show it links.",
+      "out": "r1 is: 5\nnum is now: 6\nabs(-3) from C is: 3\n",
+      "code": "fn main() {\n    let mut num = 5;\n    let r1 = &raw const num;   // creating raw pointers is safe\n    let r2 = &raw mut num;\n    unsafe {\n        println!(\"r1 is: {}\", *r1);   // dereferencing them isn't\n        *r2 = 6;\n    }\n\n    unsafe extern \"C\" {               // edition 2024: extern blocks must be marked unsafe\n        fn abs(input: i32) -> i32;\n    }\n\n    println!(\"num is now: {num}\");\n    println!(\"abs(-3) from C is: {}\", unsafe { abs(-3) });\n}"
     },
     {
       "i": 1,
@@ -16,8 +16,8 @@
       "kind": "run",
       "title": "A simplified vec! with macro_rules!",
       "sub": "The pattern matches any number of comma-separated expressions and expands to one push per item.",
-      "out": "[1, 2, 3]\n[]",
-      "code": "# fn main() {\nmacro_rules! my_vec {\n    ( $( $x:expr ),* ) => {\n        {\n            let mut temp_vec = Vec::new();\n            $( temp_vec.push($x); )*\n            temp_vec\n        }\n    };\n}\n# let v = my_vec![1, 2, 3];\n# println!(\"{v:?}\");\n# let empty: Vec<i32> = my_vec![];\n# println!(\"{empty:?}\");\n# }"
+      "out": "[1, 2, 3]\n[]\n",
+      "code": "macro_rules! my_vec {\n    ( $( $x:expr ),* ) => {\n        {\n            let mut temp_vec = Vec::new();\n            $( temp_vec.push($x); )*\n            temp_vec\n        }\n    };\n}\n\nfn main() {\n    let v = my_vec![1, 2, 3];\n    println!(\"{v:?}\");\n    let empty: Vec<i32> = my_vec![];\n    println!(\"{empty:?}\");\n}"
     }
   ],
   "quiz": [

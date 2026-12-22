@@ -6,9 +6,9 @@
       "lang": "rust",
       "kind": "run",
       "title": "Box on the heap, and a recursive enum",
-      "sub": "A boxed i32, and a cons list that compiles only because each tail sits in a Box. Hidden lines build the list 1, 2 and add it up.",
-      "code": "# fn main() {\nlet b = Box::new(5);    // the i32 lives on the heap; freed when b goes out of scope\n\nenum List {\n    Cons(i32, Box<List>),  // without the Box: error[E0072]: recursive type `List` has infinite size\n    Nil,\n}\n# fn sum(list: &List) -> i32 {\n#     match list {\n#         List::Cons(v, rest) => v + sum(rest),\n#         List::Nil => 0,\n#     }\n# }\n# let list = List::Cons(1, Box::new(List::Cons(2, Box::new(List::Nil))));\n# println!(\"b = {b}, sum of list = {}\", sum(&list));\n# }",
-      "out": "b = 5, sum of list = 3"
+      "sub": "A boxed i32, and a cons list that compiles only because each tail sits in a Box. The main function builds the list 1, 2 and adds it up.",
+      "code": "enum List {\n    Cons(i32, Box<List>),  // without the Box: error[E0072]: recursive type `List` has infinite size\n    Nil,\n}\nfn sum(list: &List) -> i32 {\n    match list {\n        List::Cons(v, rest) => v + sum(rest),\n        List::Nil => 0,\n    }\n}\n\nfn main() {\n    let b = Box::new(5);    // the i32 lives on the heap; freed when b goes out of scope\n\n\n    let list = List::Cons(1, Box::new(List::Cons(2, Box::new(List::Nil))));\n    println!(\"b = {b}, sum of list = {}\", sum(&list));\n}",
+      "out": "b = 5, sum of list = 3\n"
     },
     {
       "i": 1,
@@ -16,8 +16,8 @@
       "kind": "run",
       "title": "Watching an Rc's strong count",
       "sub": "Each Rc::clone adds an owner, and dropping one removes it. Prints 3 inside the inner scope, then 2 after it.",
-      "code": "# fn main() {\nuse std::rc::Rc;\n\nlet a = Rc::new(5);\nlet b = Rc::clone(&a);           // cheap: increments a counter, doesn't copy the data\n{\n    let c = Rc::clone(&a);\n    println!(\"{}\", Rc::strong_count(&a)); // 3\n}\nprintln!(\"{}\", Rc::strong_count(&a));     // 2\n# }",
-      "out": "3\n2"
+      "code": "use std::rc::Rc;\n\nfn main() {\n    let a = Rc::new(5);\n    let b = Rc::clone(&a);           // cheap: increments a counter, doesn't copy the data\n    {\n        let c = Rc::clone(&a);\n        println!(\"{}\", Rc::strong_count(&a)); // 3\n    }\n    println!(\"{}\", Rc::strong_count(&a));     // 2\n}",
+      "out": "3\n2\n"
     },
     {
       "i": 2,
@@ -25,17 +25,17 @@
       "kind": "run",
       "title": "Shared and mutable: Rc<RefCell<T>>",
       "sub": "Two handles to one vector; a push through one is visible through the other. Prints [1, 2].",
-      "code": "# fn main() {\nuse std::cell::RefCell;\nuse std::rc::Rc;\n\nlet shared = Rc::new(RefCell::new(vec![1]));\nlet other = Rc::clone(&shared);\nother.borrow_mut().push(2);           // mutate through a shared handle\nprintln!(\"{:?}\", shared.borrow());    // [1, 2]\n# }",
-      "out": "[1, 2]"
+      "code": "use std::cell::RefCell;\nuse std::rc::Rc;\n\nfn main() {\n    let shared = Rc::new(RefCell::new(vec![1]));\n    let other = Rc::clone(&shared);\n    other.borrow_mut().push(2);           // mutate through a shared handle\n    println!(\"{:?}\", shared.borrow());    // [1, 2]\n}",
+      "out": "[1, 2]\n"
     },
     {
       "i": 3,
       "lang": "rust",
       "kind": "run",
       "title": "A tree with Weak parent links",
-      "sub": "Parents own their children with Rc; children point back with Weak, so there's no cycle. Hidden lines attach a leaf to a branch and print the counts.",
-      "code": "# fn main() {\nuse std::cell::RefCell;\nuse std::rc::{Rc, Weak};\n\nstruct Node {\n    value: i32,\n    parent: RefCell<Weak<Node>>,        // doesn't own the parent\n    children: RefCell<Vec<Rc<Node>>>,   // owns the children\n}\n\n// leaf.parent.borrow().upgrade() returns Option<Rc<Node>>: None if the parent is gone\n# let leaf = Rc::new(Node {\n#     value: 3,\n#     parent: RefCell::new(Weak::new()),\n#     children: RefCell::new(vec![]),\n# });\n# println!(\"leaf parent = {:?}\", leaf.parent.borrow().upgrade().map(|p| p.value));\n# let branch = Rc::new(Node {\n#     value: 5,\n#     parent: RefCell::new(Weak::new()),\n#     children: RefCell::new(vec![Rc::clone(&leaf)]),\n# });\n# *leaf.parent.borrow_mut() = Rc::downgrade(&branch);\n# println!(\"leaf parent = {:?}\", leaf.parent.borrow().upgrade().map(|p| p.value));\n# println!(\"branch has {} child(ren)\", branch.children.borrow().len());\n# println!(\"branch strong = {}, weak = {}\", Rc::strong_count(&branch), Rc::weak_count(&branch));\n# println!(\"leaf strong = {}, weak = {}\", Rc::strong_count(&leaf), Rc::weak_count(&leaf));\n# }",
-      "out": "leaf parent = None\nleaf parent = Some(5)\nbranch has 1 child(ren)\nbranch strong = 1, weak = 1\nleaf strong = 2, weak = 0"
+      "sub": "Parents own their children with Rc; children point back with Weak, so there's no cycle. The main function attaches a leaf to a branch and prints the counts.",
+      "code": "use std::cell::RefCell;\nuse std::rc::{Rc, Weak};\n\nstruct Node {\n    value: i32,\n    parent: RefCell<Weak<Node>>,        // doesn't own the parent\n    children: RefCell<Vec<Rc<Node>>>,   // owns the children\n}\n\nfn main() {\n    // leaf.parent.borrow().upgrade() returns Option<Rc<Node>>: None if the parent is gone\n    let leaf = Rc::new(Node {\n        value: 3,\n        parent: RefCell::new(Weak::new()),\n        children: RefCell::new(vec![]),\n    });\n    println!(\"leaf parent = {:?}\", leaf.parent.borrow().upgrade().map(|p| p.value));\n    let branch = Rc::new(Node {\n        value: 5,\n        parent: RefCell::new(Weak::new()),\n        children: RefCell::new(vec![Rc::clone(&leaf)]),\n    });\n    *leaf.parent.borrow_mut() = Rc::downgrade(&branch);\n    println!(\"leaf parent = {:?}\", leaf.parent.borrow().upgrade().map(|p| p.value));\n    println!(\"branch has {} child(ren)\", branch.children.borrow().len());\n    println!(\"branch strong = {}, weak = {}\", Rc::strong_count(&branch), Rc::weak_count(&branch));\n    println!(\"leaf strong = {}, weak = {}\", Rc::strong_count(&leaf), Rc::weak_count(&leaf));\n}",
+      "out": "leaf parent = None\nleaf parent = Some(5)\nbranch has 1 child(ren)\nbranch strong = 1, weak = 1\nleaf strong = 2, weak = 0\n"
     }
   ],
   "quiz": [

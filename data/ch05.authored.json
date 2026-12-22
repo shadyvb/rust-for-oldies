@@ -1,82 +1,82 @@
 {
- "n": 5,
- "blocks": [
-  {
-   "i": 0,
-   "lang": "rust",
-   "kind": "run",
-   "title": "Defining and building a struct",
-   "sub": "A User struct, a function that builds one with field init shorthand, and struct update syntax. The hidden lines print user2 and show user1.email is still usable.",
-   "code": "# fn main() {\n#[derive(Debug)]\nstruct User {\n    active: bool,\n    username: String,\n    email: String,\n    sign_in_count: u64,\n}\n\nfn build_user(email: String, username: String) -> User {\n    User { active: true, username, email, sign_in_count: 1 } // field init shorthand, as in JS\n}\n\nlet user1 = build_user(String::from(\"a@b.c\"), String::from(\"ab\"));\nlet user2 = User { email: String::from(\"x@y.z\"), ..user1 }; // struct update syntax\n# println!(\"{user2:?}\");\n# println!(\"user1.email is still usable: {}\", user1.email);\n# }",
-   "out": "User { active: true, username: \"ab\", email: \"x@y.z\", sign_in_count: 1 }\nuser1.email is still usable: a@b.c\n"
-  },
-  {
-   "i": 1,
-   "lang": "rust",
-   "kind": "run",
-   "title": "From loose variables to a struct",
-   "sub": "The same area calculation three ways, then dbg!, {:?} and {:#?} for debug output. dbg! writes to stderr, with the file and line.",
-   "code": "// 1. Loose variables: nothing says width and height belong together\nfn area_v1(width: u32, height: u32) -> u32 { width * height }\n\n// 2. A tuple: grouped, but which is .0 and which is .1?\nfn area_v2(dims: (u32, u32)) -> u32 { dims.0 * dims.1 }\n\n// 3. A struct: grouped and named\n#[derive(Debug)]\nstruct Rectangle { width: u32, height: u32 }\n\nfn area(rect: &Rectangle) -> u32 { rect.width * rect.height } // borrows, so rect stays usable\n\nfn main() {\n    let rect = Rectangle { width: dbg!(30 * 2), height: 50 }; // dbg! prints and returns 60\n    println!(\"Area: {}\", area(&rect));  // Area: 3000\n    println!(\"{rect:?}\");                // Rectangle { width: 60, height: 50 }\n    println!(\"{rect:#?}\");               // same, one field per line\n}",
-   "out": "[src/main.rs:14:35] 30 * 2 = 60\nArea: 3000\nRectangle { width: 60, height: 50 }\nRectangle {\n    width: 60,\n    height: 50,\n}\n"
-  },
-  {
-   "i": 2,
-   "lang": "rust",
-   "kind": "run",
-   "title": "Methods and associated functions",
-   "sub": "Two named constructors and three methods whose receivers say whether they read, change or consume the Rectangle. The hidden lines print the results.",
-   "code": "# fn main() {\n#[derive(Debug)]\nstruct Rectangle {\n    width: u32,\n    height: u32,\n}\n\nimpl Rectangle {\n    fn new(width: u32, height: u32) -> Self {   // associated function: a static method\n        Self { width, height }\n    }\n    fn square(size: u32) -> Self {\n        Self { width: size, height: size }\n    }\n    fn area(&self) -> u32 {                     // reads\n        self.width * self.height\n    }\n    fn scale(&mut self, factor: u32) {          // mutates\n        self.width *= factor;\n        self.height *= factor;\n    }\n    fn into_tuple(self) -> (u32, u32) {         // consumes: the Rectangle is gone after the call\n        (self.width, self.height)\n    }\n}\n\nlet mut r = Rectangle::new(3, 4);\nr.scale(2);\nlet a = r.area();\n# println!(\"{r:?}, area {a}\");\n# println!(\"{:?}\", Rectangle::square(3).into_tuple());\n# }",
-   "out": "Rectangle { width: 6, height: 8 }, area 48\n(3, 3)\n"
-  },
-  {
-   "i": 3,
-   "lang": "rust",
-   "kind": "run",
-   "title": "Public and private fields",
-   "sub": "owner is pub, so it’s read and set directly; balance is private, so deposit is the only way in. The commented-out lines show what the compiler would reject.",
-   "code": "mod bank {\n    pub struct Account {\n        pub owner: String, // part of the API: read and set it directly, no getter\n        balance: u64,      // private: only code inside mod bank can touch it\n    }\n\n    impl Account {\n        pub fn new(owner: &str) -> Self {\n            Self { owner: owner.to_string(), balance: 0 }\n        }\n        pub fn deposit(&mut self, amount: u64) {\n            self.balance += amount; // the only way in, so you can validate here\n        }\n        pub fn balance(&self) -> u64 { // a getter only because the field is guarded\n            self.balance\n        }\n    }\n}\n\nfn main() {\n    let mut a = bank::Account::new(\"Shadi\");\n    a.owner = String::from(\"Shadi Sharaf\"); // fine: pub field\n    a.deposit(50);\n    println!(\"{} has {}\", a.owner, a.balance()); // Shadi Sharaf has 50\n    // a.balance = 1_000_000;                       // error[E0616]: field `balance` is private\n    // bank::Account { owner: \"x\".into(), balance: 1 }; // error[E0451]: can't build it outside the module\n}",
-   "out": "Shadi Sharaf has 50\n"
-  }
- ],
- "quiz": [
-  {
-   "code": "struct User { name: String, email: String }\n\nlet a = User { name: String::from(\"a\"), email: String::from(\"a@x.com\") };\nlet b = User { email: String::from(\"b@x.com\"), ..a };\nprintln!(\"{}\", a.name);",
-   "opts": [
-    "Yes: ..a copies the fields, like JS spread",
-    "No: E0382, a.name moved into b",
-    "No: E0063, missing field name in the second User"
-   ],
-   "ok": 1,
-   "why": "E0382: borrow of moved value `a.name`. Struct update syntax moves every field it takes, and name is a String, so it now belongs to b. a.email is still usable because b didn’t take it."
-  },
-  {
-   "code": "struct Counter { n: u32 }\nimpl Counter { fn bump(&mut self) { self.n += 1; } }\n\nlet c = Counter { n: 0 };\nc.bump();",
-   "opts": [
-    "Yes, it compiles",
-    "No: E0596, c must be mut to call a &mut self method",
-    "No: E0599, bump is an associated function, so call Counter::bump"
-   ],
-   "ok": 1,
-   "why": "E0596: cannot borrow `c` as mutable. A &mut self method needs exclusive access, and a binding without mut can’t give it. Write let mut c."
-  }
- ],
- "exercise": {
-  "title": "Exercise 5.1: a timer struct",
-  "intro": "Add a constructor, fix two receivers, and make a newtype comparable.",
-  "tasks": [
-   "Timer::new starts a timer at 0 seconds",
-   "tick adds a second to the same timer",
-   "is_done works on a timer that isn’t mut",
-   "Seconds values compare with == and print with {:?}"
+  "n": 5,
+  "blocks": [
+    {
+      "i": 0,
+      "lang": "rust",
+      "kind": "run",
+      "title": "Defining and building a struct",
+      "sub": "A User struct, a function that builds one with field init shorthand, and struct update syntax. The main function prints user2 and shows user1.email is still usable.",
+      "code": "#[derive(Debug)]\nstruct User {\n    active: bool,\n    username: String,\n    email: String,\n    sign_in_count: u64,\n}\n\nfn build_user(email: String, username: String) -> User {\n    User { active: true, username, email, sign_in_count: 1 } // field init shorthand, as in JS\n}\n\nfn main() {\n    let user1 = build_user(String::from(\"a@b.c\"), String::from(\"ab\"));\n    let user2 = User { email: String::from(\"x@y.z\"), ..user1 }; // struct update syntax\n    println!(\"{user2:?}\");\n    println!(\"user1.email is still usable: {}\", user1.email);\n}",
+      "out": "User { active: true, username: \"ab\", email: \"x@y.z\", sign_in_count: 1 }\nuser1.email is still usable: a@b.c\n"
+    },
+    {
+      "i": 1,
+      "lang": "rust",
+      "kind": "run",
+      "title": "From loose variables to a struct",
+      "sub": "The same area calculation three ways, then dbg!, {:?} and {:#?} for debug output. dbg! writes to stderr, with the file and line.",
+      "code": "// 1. Loose variables: nothing says width and height belong together\nfn area_v1(width: u32, height: u32) -> u32 { width * height }\n\n// 2. A tuple: grouped, but which is .0 and which is .1?\nfn area_v2(dims: (u32, u32)) -> u32 { dims.0 * dims.1 }\n\n// 3. A struct: grouped and named\n#[derive(Debug)]\nstruct Rectangle { width: u32, height: u32 }\n\nfn area(rect: &Rectangle) -> u32 { rect.width * rect.height } // borrows, so rect stays usable\n\nfn main() {\n    let rect = Rectangle { width: dbg!(30 * 2), height: 50 }; // dbg! prints and returns 60\n    println!(\"Area: {}\", area(&rect));  // Area: 3000\n    println!(\"{rect:?}\");                // Rectangle { width: 60, height: 50 }\n    println!(\"{rect:#?}\");               // same, one field per line\n}",
+      "out": "Area: 3000\nRectangle { width: 60, height: 50 }\nRectangle {\n    width: 60,\n    height: 50,\n}\n[src/main.rs:14:35] 30 * 2 = 60\n"
+    },
+    {
+      "i": 2,
+      "lang": "rust",
+      "kind": "run",
+      "title": "Methods and associated functions",
+      "sub": "Two named constructors and three methods whose receivers say whether they read, change or consume the Rectangle. The main function prints the results.",
+      "code": "#[derive(Debug)]\nstruct Rectangle {\n    width: u32,\n    height: u32,\n}\n\nimpl Rectangle {\n    fn new(width: u32, height: u32) -> Self {   // associated function: a static method\n        Self { width, height }\n    }\n    fn square(size: u32) -> Self {\n        Self { width: size, height: size }\n    }\n    fn area(&self) -> u32 {                     // reads\n        self.width * self.height\n    }\n    fn scale(&mut self, factor: u32) {          // mutates\n        self.width *= factor;\n        self.height *= factor;\n    }\n    fn into_tuple(self) -> (u32, u32) {         // consumes: the Rectangle is gone after the call\n        (self.width, self.height)\n    }\n}\n\nfn main() {\n    let mut r = Rectangle::new(3, 4);\n    r.scale(2);\n    let a = r.area();\n    println!(\"{r:?}, area {a}\");\n    println!(\"{:?}\", Rectangle::square(3).into_tuple());\n}",
+      "out": "Rectangle { width: 6, height: 8 }, area 48\n(3, 3)\n"
+    },
+    {
+      "i": 3,
+      "lang": "rust",
+      "kind": "run",
+      "title": "Public and private fields",
+      "sub": "owner is pub, so it’s read and set directly; balance is private, so deposit is the only way in. The commented-out lines show what the compiler would reject.",
+      "code": "mod bank {\n    pub struct Account {\n        pub owner: String, // part of the API: read and set it directly, no getter\n        balance: u64,      // private: only code inside mod bank can touch it\n    }\n\n    impl Account {\n        pub fn new(owner: &str) -> Self {\n            Self { owner: owner.to_string(), balance: 0 }\n        }\n        pub fn deposit(&mut self, amount: u64) {\n            self.balance += amount; // the only way in, so you can validate here\n        }\n        pub fn balance(&self) -> u64 { // a getter only because the field is guarded\n            self.balance\n        }\n    }\n}\n\nfn main() {\n    let mut a = bank::Account::new(\"Shadi\");\n    a.owner = String::from(\"Shadi Sharaf\"); // fine: pub field\n    a.deposit(50);\n    println!(\"{} has {}\", a.owner, a.balance()); // Shadi Sharaf has 50\n    // a.balance = 1_000_000;                       // error[E0616]: field `balance` is private\n    // bank::Account { owner: \"x\".into(), balance: 1 }; // error[E0451]: can't build it outside the module\n}",
+      "out": "Shadi Sharaf has 50\n"
+    }
   ],
-  "starter": "struct Timer {\n    label: String,\n    seconds: u32,\n}\n\nimpl Timer {\n    // Task 1: add an associated function `new(label: &str) -> Self`\n    //         that starts at 0 seconds.\n\n    // Task 2: tick should add one second to the timer it's called on,\n    //         and the caller should still have the timer afterwards.\n    fn tick(self) {\n        self.seconds += 1;\n    }\n\n    // Task 3: is_done only reads the timer.\n    fn is_done(&mut self, limit: u32) -> bool {\n        self.seconds >= limit\n    }\n}\n\n// Task 4: make Seconds comparable with == and printable with {:?}.\nstruct Seconds(u32);\n\nfn elapsed(t: &Timer) -> Seconds {\n    Seconds(t.seconds)\n}\n",
-  "tests": "\n#[cfg(test)]\nmod tests {\n    use super::*;\n\n    #[test]\n    fn task_1_new_starts_at_zero() {\n        let t = Timer::new(\"tea\");\n        assert_eq!(t.label, \"tea\");\n        assert_eq!(t.seconds, 0);\n    }\n\n    #[test]\n    fn task_2_tick_changes_the_same_timer() {\n        let mut t = Timer { label: String::from(\"eggs\"), seconds: 0 };\n        t.tick();\n        t.tick();\n        assert_eq!(t.seconds, 2);\n    }\n\n    #[test]\n    fn task_3_is_done_only_reads() {\n        let t = Timer { label: String::from(\"pasta\"), seconds: 9 };\n        assert!(!t.is_done(10));\n        assert!(t.is_done(9));\n    }\n\n    #[test]\n    fn task_4_seconds_compare_and_print() {\n        let t = Timer { label: String::from(\"rice\"), seconds: 3 };\n        assert_eq!(elapsed(&t), Seconds(3));\n        assert_eq!(format!(\"{:?}\", Seconds(3)), \"Seconds(3)\");\n    }\n}\n",
-  "solution": "struct Timer {\n    label: String,\n    seconds: u32,\n}\n\nimpl Timer {\n    fn new(label: &str) -> Self {\n        Self { label: label.to_string(), seconds: 0 }\n    }\n\n    fn tick(&mut self) {\n        self.seconds += 1;\n    }\n\n    fn is_done(&self, limit: u32) -> bool {\n        self.seconds >= limit\n    }\n}\n\n#[derive(Debug, PartialEq)]\nstruct Seconds(u32);\n\nfn elapsed(t: &Timer) -> Seconds {\n    Seconds(t.seconds)\n}\n",
-  "hints": [
-   "Task 1: an associated function has no self parameter and is called with ::. Return Self { ... } and turn the &str into a String.",
-   "Task 2: self takes ownership, so the timer is gone after one call. Which receiver changes the value but leaves it with the caller?",
-   "Task 3: a method that only reads should borrow self without exclusive access.",
-   "Task 4: a newtype inherits no traits from u32. Derive the two that == and {:?} need."
-  ]
- }
+  "quiz": [
+    {
+      "code": "struct User { name: String, email: String }\n\nlet a = User { name: String::from(\"a\"), email: String::from(\"a@x.com\") };\nlet b = User { email: String::from(\"b@x.com\"), ..a };\nprintln!(\"{}\", a.name);",
+      "opts": [
+        "Yes: ..a copies the fields, like JS spread",
+        "No: E0382, a.name moved into b",
+        "No: E0063, missing field name in the second User"
+      ],
+      "ok": 1,
+      "why": "E0382: borrow of moved value `a.name`. Struct update syntax moves every field it takes, and name is a String, so it now belongs to b. a.email is still usable because b didn’t take it."
+    },
+    {
+      "code": "struct Counter { n: u32 }\nimpl Counter { fn bump(&mut self) { self.n += 1; } }\n\nlet c = Counter { n: 0 };\nc.bump();",
+      "opts": [
+        "Yes, it compiles",
+        "No: E0596, c must be mut to call a &mut self method",
+        "No: E0599, bump is an associated function, so call Counter::bump"
+      ],
+      "ok": 1,
+      "why": "E0596: cannot borrow `c` as mutable. A &mut self method needs exclusive access, and a binding without mut can’t give it. Write let mut c."
+    }
+  ],
+  "exercise": {
+    "title": "Exercise 5.1: a timer struct",
+    "intro": "Add a constructor, fix two receivers, and make a newtype comparable.",
+    "tasks": [
+      "Timer::new starts a timer at 0 seconds",
+      "tick adds a second to the same timer",
+      "is_done works on a timer that isn’t mut",
+      "Seconds values compare with == and print with {:?}"
+    ],
+    "starter": "struct Timer {\n    label: String,\n    seconds: u32,\n}\n\nimpl Timer {\n    // Task 1: add an associated function `new(label: &str) -> Self`\n    //         that starts at 0 seconds.\n\n    // Task 2: tick should add one second to the timer it's called on,\n    //         and the caller should still have the timer afterwards.\n    fn tick(self) {\n        self.seconds += 1;\n    }\n\n    // Task 3: is_done only reads the timer.\n    fn is_done(&mut self, limit: u32) -> bool {\n        self.seconds >= limit\n    }\n}\n\n// Task 4: make Seconds comparable with == and printable with {:?}.\nstruct Seconds(u32);\n\nfn elapsed(t: &Timer) -> Seconds {\n    Seconds(t.seconds)\n}\n",
+    "tests": "\n#[cfg(test)]\nmod tests {\n    use super::*;\n\n    #[test]\n    fn task_1_new_starts_at_zero() {\n        let t = Timer::new(\"tea\");\n        assert_eq!(t.label, \"tea\");\n        assert_eq!(t.seconds, 0);\n    }\n\n    #[test]\n    fn task_2_tick_changes_the_same_timer() {\n        let mut t = Timer { label: String::from(\"eggs\"), seconds: 0 };\n        t.tick();\n        t.tick();\n        assert_eq!(t.seconds, 2);\n    }\n\n    #[test]\n    fn task_3_is_done_only_reads() {\n        let t = Timer { label: String::from(\"pasta\"), seconds: 9 };\n        assert!(!t.is_done(10));\n        assert!(t.is_done(9));\n    }\n\n    #[test]\n    fn task_4_seconds_compare_and_print() {\n        let t = Timer { label: String::from(\"rice\"), seconds: 3 };\n        assert_eq!(elapsed(&t), Seconds(3));\n        assert_eq!(format!(\"{:?}\", Seconds(3)), \"Seconds(3)\");\n    }\n}\n",
+    "solution": "struct Timer {\n    label: String,\n    seconds: u32,\n}\n\nimpl Timer {\n    fn new(label: &str) -> Self {\n        Self { label: label.to_string(), seconds: 0 }\n    }\n\n    fn tick(&mut self) {\n        self.seconds += 1;\n    }\n\n    fn is_done(&self, limit: u32) -> bool {\n        self.seconds >= limit\n    }\n}\n\n#[derive(Debug, PartialEq)]\nstruct Seconds(u32);\n\nfn elapsed(t: &Timer) -> Seconds {\n    Seconds(t.seconds)\n}\n",
+    "hints": [
+      "Task 1: an associated function has no self parameter and is called with ::. Return Self { ... } and turn the &str into a String.",
+      "Task 2: self takes ownership, so the timer is gone after one call. Which receiver changes the value but leaves it with the caller?",
+      "Task 3: a method that only reads should borrow self without exclusive access.",
+      "Task 4: a newtype inherits no traits from u32. Derive the two that == and {:?} need."
+    ]
+  }
 }

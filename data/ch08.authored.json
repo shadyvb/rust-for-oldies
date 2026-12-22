@@ -7,7 +7,7 @@
       "kind": "run",
       "title": "Creating, reading and updating a Vec",
       "sub": "Builds vectors with Vec::new and vec!, reads by index and with get, then adds 50 to each element through a mutable reference and prints them.",
-      "code": "# fn main() {\nlet mut v: Vec<i32> = Vec::new();\nv.push(5);\n\nlet v2 = vec![1, 2, 3, 4, 5];   // the vec! macro, like an array literal\nlet third: &i32 = &v2[2];       // panics if out of bounds\nlet maybe: Option<&i32> = v2.get(100); // None if out of bounds\n\nlet mut v3 = vec![100, 32, 57];\nfor i in &mut v3 {\n    *i += 50;                    // write through the reference\n}\nfor i in &v3 {\n    println!(\"{i}\");\n}\n# println!(\"v = {v:?}, third = {third}, maybe = {maybe:?}\");\n# }",
+      "code": "fn main() {\n    let mut v: Vec<i32> = Vec::new();\n    v.push(5);\n\n    let v2 = vec![1, 2, 3, 4, 5];   // the vec! macro, like an array literal\n    let third: &i32 = &v2[2];       // panics if out of bounds\n    let maybe: Option<&i32> = v2.get(100); // None if out of bounds\n\n    let mut v3 = vec![100, 32, 57];\n    for i in &mut v3 {\n        *i += 50;                    // write through the reference\n    }\n    for i in &v3 {\n        println!(\"{i}\");\n    }\n\n    println!(\"v = {v:?}, third = {third}, maybe = {maybe:?}\");\n}",
       "out": "150\n82\n107\nv = [5], third = 3, maybe = None\n"
     },
     {
@@ -15,8 +15,8 @@
       "lang": "rust",
       "kind": "run",
       "title": "Bytes versus characters in a UTF-8 string",
-      "sub": "The same Cyrillic string measured in bytes and in characters, plus a byte-range slice. A hidden line prints the results.",
-      "code": "# fn main() {\nlet hello = \"Здравствуйте\";\nhello.len();            // 24: bytes, like PHP strlen()\nhello.chars().count();  // 12: Unicode scalar values, like mb_strlen()\n&hello[0..4];           // \"Зд\": a byte range; panics if it splits a character\nfor c in hello.chars() {}\n# println!(\"len = {}, chars = {}, first 4 bytes = {}\", hello.len(), hello.chars().count(), &hello[0..4]);\n# }",
+      "sub": "The same Cyrillic string measured in bytes and in characters, plus a byte-range slice. The last line prints the results.",
+      "code": "fn main() {\n    let hello = \"Здравствуйте\";\n    hello.len();            // 24: bytes, like PHP strlen()\n    hello.chars().count();  // 12: Unicode scalar values, like mb_strlen()\n    &hello[0..4];           // \"Зд\": a byte range; panics if it splits a character\n    for c in hello.chars() {}\n\n    println!(\"len = {}, chars = {}, first 4 bytes = {}\", hello.len(), hello.chars().count(), &hello[0..4]);\n}",
       "out": "len = 24, chars = 12, first 4 bytes = Зд\n"
     },
     {
@@ -24,8 +24,8 @@
       "lang": "rust",
       "kind": "run",
       "title": "HashMap basics and a word count",
-      "sub": "Inserts and reads scores, then counts words with the entry API. The hidden driver sorts the counts before printing, because map order changes between runs.",
-      "code": "# fn main() {\nuse std::collections::HashMap;\n\nlet mut scores = HashMap::new();\nscores.insert(String::from(\"Blue\"), 10);   // the String key moves into the map\nscores.insert(String::from(\"Yellow\"), 50);\nlet blue = scores.get(\"Blue\").copied().unwrap_or(0); // get returns Option<&i32>\n\n// Word count with the entry API\nlet text = \"hello world wonderful world\";\nlet mut map = HashMap::new();\nfor word in text.split_whitespace() {\n    *map.entry(word).or_insert(0) += 1;\n}\n# println!(\"blue = {blue}\");\n# let mut counts: Vec<_> = map.into_iter().collect();\n# counts.sort();\n# println!(\"{counts:?}\");\n# }",
+      "sub": "Inserts and reads scores, then counts words with the entry API. The counts are sorted before printing, because map order changes between runs.",
+      "code": "use std::collections::HashMap;\n\nfn main() {\n    let mut scores = HashMap::new();\n    scores.insert(String::from(\"Blue\"), 10);   // the String key moves into the map\n    scores.insert(String::from(\"Yellow\"), 50);\n    let blue = scores.get(\"Blue\").copied().unwrap_or(0); // get returns Option<&i32>\n\n    // Word count with the entry API\n    let text = \"hello world wonderful world\";\n    let mut map = HashMap::new();\n    for word in text.split_whitespace() {\n        *map.entry(word).or_insert(0) += 1;\n    }\n\n    println!(\"blue = {blue}\");\n    let mut counts: Vec<_> = map.into_iter().collect();\n    counts.sort();\n    println!(\"{counts:?}\");\n}",
       "out": "blue = 10\n[(\"hello\", 1), (\"wonderful\", 1), (\"world\", 2)]\n"
     }
   ],

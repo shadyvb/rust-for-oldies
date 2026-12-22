@@ -7,7 +7,7 @@
       "kind": "run",
       "title": "An async fn does nothing until awaited",
       "sub": "Calling fetch only builds a future; the sleep runs when main awaits it. Needs Tokio.",
-      "out": "created, not started\ngot 1",
+      "out": "created, not started\ngot 1\n",
       "code": "use std::time::Duration;\nuse tokio::time::sleep;\n\nasync fn fetch(id: u32, ms: u64) -> u32 {  // returns impl Future<Output = u32>\n    sleep(Duration::from_millis(ms)).await;  // postfix .await\n    id\n}\n\n#[tokio::main]                               // starts the runtime, then runs main's body on it\nasync fn main() {\n    let fut = fetch(1, 10);\n    println!(\"created, not started\");        // fetch hasn't run yet\n    println!(\"got {}\", fut.await);           // now it runs\n}",
       "crates": [
         "tokio"
@@ -19,8 +19,8 @@
       "kind": "run",
       "title": "join!, select! and spawn",
       "sub": "Promise.all, Promise.race and a background task in Tokio. In select!, the 10 ms timer wins and the fetch is dropped.",
-      "out": "timer won\njoin! gave a = 2, b = 3\nspawned task returned 60",
-      "code": "# use std::time::Duration;\n# use tokio::time::sleep;\n#\n# async fn fetch(id: u32, ms: u64) -> u32 {\n#     sleep(Duration::from_millis(ms)).await;\n#     id\n# }\n#\n# #[tokio::main]\n# async fn main() {\nlet (a, b) = tokio::join!(fetch(2, 30), fetch(3, 10));      // both, concurrently\n\ntokio::select! {\n    v = fetch(4, 50) => println!(\"fetch won: {v}\"),\n    _ = sleep(Duration::from_millis(10)) => println!(\"timer won\"), // this wins; fetch is dropped\n}\n\nlet handle = tokio::spawn(async { fetch(6, 5).await * 10 });\nlet result = handle.await.unwrap(); // Err only if the task panicked or was aborted\n# println!(\"join! gave a = {a}, b = {b}\");\n# println!(\"spawned task returned {result}\");\n# }",
+      "out": "timer won\njoin! gave a = 2, b = 3\nspawned task returned 60\n",
+      "code": "use std::time::Duration;\nuse tokio::time::sleep;\n\nasync fn fetch(id: u32, ms: u64) -> u32 {\n    sleep(Duration::from_millis(ms)).await;\n    id\n}\n\n#[tokio::main]\nasync fn main() {\n    let (a, b) = tokio::join!(fetch(2, 30), fetch(3, 10));      // both, concurrently\n\n    tokio::select! {\n        v = fetch(4, 50) => println!(\"fetch won: {v}\"),\n        _ = sleep(Duration::from_millis(10)) => println!(\"timer won\"), // this wins; fetch is dropped\n    }\n\n    let handle = tokio::spawn(async { fetch(6, 5).await * 10 });\n    let result = handle.await.unwrap(); // Err only if the task panicked or was aborted\n    println!(\"join! gave a = {a}, b = {b}\");\n    println!(\"spawned task returned {result}\");\n}",
       "crates": [
         "tokio"
       ]
@@ -31,8 +31,8 @@
       "kind": "run",
       "title": "An async channel between tasks",
       "sub": "A spawned task sends three numbers; the receiving loop ends when the sender is dropped.",
-      "out": "0\n1\n2",
-      "code": "# #[tokio::main]\n# async fn main() {\nuse tokio::sync::mpsc;\n\nlet (tx, mut rx) = mpsc::channel(16);             // bounded: send waits when full\ntokio::spawn(async move {\n    for i in 0..3 {\n        tx.send(i).await.unwrap();\n    }\n});\nwhile let Some(i) = rx.recv().await {\n    println!(\"{i}\");\n}\n# }",
+      "out": "0\n1\n2\n",
+      "code": "use tokio::sync::mpsc;\n\n#[tokio::main]\nasync fn main() {\n    let (tx, mut rx) = mpsc::channel(16);             // bounded: send waits when full\n    tokio::spawn(async move {\n        for i in 0..3 {\n            tx.send(i).await.unwrap();\n        }\n    });\n    while let Some(i) = rx.recv().await {\n        println!(\"{i}\");\n    }\n}",
       "crates": [
         "tokio"
       ]
@@ -43,8 +43,8 @@
       "kind": "run",
       "title": "Collecting results with JoinSet",
       "sub": "Five tasks with different delays; join_next yields them in the order they finish, not the order they started.",
-      "out": "4\n3\n2\n1\n0",
-      "code": "# use std::time::Duration;\n# use tokio::time::sleep;\n#\n# async fn fetch(id: u32, ms: u64) -> u32 {\n#     sleep(Duration::from_millis(ms)).await;\n#     id\n# }\n#\n# #[tokio::main]\n# async fn main() {\nuse tokio::task::JoinSet;\n\nlet mut set = JoinSet::new();\nfor i in 0..5 {\n    set.spawn(fetch(i, 5 * (5 - i as u64)));\n}\nwhile let Some(res) = set.join_next().await {   // in the order they finish\n    println!(\"{}\", res.unwrap());\n}\n# }",
+      "out": "4\n3\n2\n1\n0\n",
+      "code": "use std::time::Duration;\nuse tokio::time::sleep;\n\nasync fn fetch(id: u32, ms: u64) -> u32 {\n    sleep(Duration::from_millis(ms)).await;\n    id\n}\n\nuse tokio::task::JoinSet;\n\n#[tokio::main]\nasync fn main() {\n    let mut set = JoinSet::new();\n    for i in 0..5 {\n        set.spawn(fetch(i, 5 * (5 - i as u64)));\n    }\n    while let Some(res) = set.join_next().await {   // in the order they finish\n        println!(\"{}\", res.unwrap());\n    }\n}",
       "crates": [
         "tokio"
       ]

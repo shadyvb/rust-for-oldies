@@ -11,9 +11,6 @@ const store = {
   get(k){ try{ return JSON.parse(localStorage.getItem("rb2:" + k)); }catch(e){ return null; } },
   set(k, v){ try{ v === null ? localStorage.removeItem("rb2:" + k) : localStorage.setItem("rb2:" + k, JSON.stringify(v)); }catch(e){} }
 };
-const isHidden = l => /^#( |$)/.test(l);
-const visible = full => full.split("\n").filter(l => !isHidden(l)).join("\n");
-const unhide = full => full.split("\n").map(l => isHidden(l) ? l.replace(/^# ?/, "") : l).join("\n");
 const playUrl = code => "https://play.rust-lang.org/?version=stable&mode=debug&edition=2024&code=" + encodeURIComponent(code);
 const pad = n => String(n).padStart(2, "0");
 const OFFLINE = "Couldn’t reach the Rust Playground. Pages shown inside Claude can’t call other sites, so ";
@@ -35,13 +32,11 @@ const outShow = (out, text, note, err) => { out.hidden = false; out.className = 
 /* ---------- code samples ---------- */
 function initBlock(el, b, key){
   const runnable = b.kind === "run" || b.kind === "error";
-  const hidden = runnable && b.code !== visible(b.code);
   const label = b.kind === "error" ? "Expected to fail to compile" : runnable ? "Editable" : "Read only";
   el.classList.toggle("static", !runnable);
   el.setAttribute("role", "group"); el.setAttribute("aria-label", b.title);
   el.innerHTML = '<div class="th"><b>' + esc(b.title) + '</b><span>' + esc(b.sub) + '</span></div><div class="ed"></div><div class="bar">' +
     (runnable ? '<button class="go" title="Run (Ctrl+Enter)">Run</button><button data-a="reset">Reset</button>' +
-      (hidden ? '<button data-a="hide" aria-pressed="false">Show hidden lines</button>' : '') +
       '<a class="btn" target="_blank" rel="noopener">Open in Playground</a>'
       : '<button data-a="copy">Copy</button>') +
     '<span class="kind' + (b.kind === "error" ? " err" : runnable ? "" : " static") + '">' + label + '</span></div><pre class="outp" hidden></pre>';
@@ -51,43 +46,23 @@ function initBlock(el, b, key){
     cb.addEventListener("click", async () => { try{ await navigator.clipboard.writeText(b.code); cb.textContent = "Copied"; }catch(e){ cb.textContent = "Select and copy"; } setTimeout(() => cb.textContent = "Copy", 1800); });
     return;
   }
-  let showHidden = false;
-  const cm = editor($(".ed", el), store.get("code:" + key) ?? visible(b.code));
+  const skey = "code2:" + key;
+  const cm = editor($(".ed", el), store.get(skey) ?? b.code);
   const out = $(".outp", el), link = $("a.btn", el), go = $("button.go", el);
   cm.setOption("extraKeys", {"Ctrl-Enter": () => go.click(), "Cmd-Enter": () => go.click()});
-  const full = () => {
-    const shown = cm.getValue();
-    if(showHidden) return shown;
-    if(shown === visible(b.code)) return unhide(b.code);
-    const lines = b.code.split("\n");
-    const first = lines.findIndex(l => !isHidden(l));
-    const last = lines.length - 1 - [...lines].reverse().findIndex(l => !isHidden(l));
-    const strip = l => l.replace(/^# ?/, "");
-    return [...lines.slice(0, first).map(strip), shown, ...lines.slice(last + 1).map(strip)].join("\n");
-  };
-  const sync = () => { link.href = playUrl(full()); if(!showHidden) store.set("code:" + key, cm.getValue() === visible(b.code) ? null : cm.getValue()); };
-  cm.on("change", sync); link.href = playUrl(full());
+  const sync = () => { const v = cm.getValue(); link.href = playUrl(v); store.set(skey, v === b.code ? null : v); };
+  cm.on("change", sync); link.href = playUrl(cm.getValue());
   go.addEventListener("click", async () => {
-    outShow(out, "Compiling…", ""); const code = full(); go.disabled = true;
+    outShow(out, "Compiling…", ""); const code = cm.getValue(); go.disabled = true;
     try{
       const r = await runRemote(code, false), se = cleanStderr(r.stderr || "");
       outShow(out, (r.stdout || "") + (se ? (r.stdout ? "\n" : "") + se : ""), r.success ? "" : "Didn’t compile, or panicked:", !r.success);
     }catch(e){
-      if(code === unhide(b.code)) outShow(out, b.out, OFFLINE + "this is the output captured from rustc 1.97 when the site was built.", b.kind === "error");
+      if(code === b.code) outShow(out, b.out, OFFLINE + "this is the output captured from rustc 1.97 when the site was built.", b.kind === "error");
       else outShow(out, "", OFFLINE + "your edited version can’t run here. Open in Playground runs it live.");
     } finally { go.disabled = false; }
   });
-  $('[data-a=reset]', el).addEventListener("click", () => {
-    showHidden = false; const hb = $('[data-a=hide]', el);
-    if(hb){ hb.textContent = "Show hidden lines"; hb.setAttribute("aria-pressed", "false"); }
-    cm.setValue(visible(b.code)); out.hidden = true;
-  });
-  const hb = $('[data-a=hide]', el);
-  if(hb) hb.addEventListener("click", () => {
-    const cur = full(); showHidden = !showHidden;
-    hb.textContent = showHidden ? "Hide extra lines" : "Show hidden lines"; hb.setAttribute("aria-pressed", String(showHidden));
-    cm.setValue(showHidden ? cur : (store.get("code:" + key) ?? visible(b.code)));
-  });
+  $('[data-a=reset]', el).addEventListener("click", () => { cm.setValue(b.code); out.hidden = true; });
 }
 
 /* ---------- permissions step-through (chapter 4) ---------- */

@@ -6,8 +6,8 @@
       "lang": "rust",
       "kind": "run",
       "title": "A generic function and a generic struct",
-      "sub": "largest works for any comparable type; Point<T> gets one method for every T and one only for f32. Hidden lines call both.",
-      "code": "# fn main() {\nfn largest<T: PartialOrd>(list: &[T]) -> &T {\n    let mut largest = &list[0];\n    for item in list {\n        if item > largest {\n            largest = item;\n        }\n    }\n    largest\n}\n\nstruct Point<T> {\n    x: T,\n    y: T,\n}\n\nimpl<T> Point<T> {\n    fn x(&self) -> &T { &self.x }               // for every Point<T>\n}\n\nimpl Point<f32> {\n    fn distance_from_origin(&self) -> f32 {     // only for Point<f32>\n        (self.x.powi(2) + self.y.powi(2)).sqrt()\n    }\n}\n# println!(\"{}\", largest(&[34, 50, 25, 100, 65]));\n# println!(\"{}\", largest(&['y', 'm', 'a', 'q']));\n# let p = Point { x: 3.0_f32, y: 4.0 };\n# println!(\"x = {}, distance = {}\", p.x(), p.distance_from_origin());\n# }",
+      "sub": "largest works for any comparable type; Point<T> gets one method for every T and one only for f32. The main function calls both.",
+      "code": "fn largest<T: PartialOrd>(list: &[T]) -> &T {\n    let mut largest = &list[0];\n    for item in list {\n        if item > largest {\n            largest = item;\n        }\n    }\n    largest\n}\n\nstruct Point<T> {\n    x: T,\n    y: T,\n}\n\nimpl<T> Point<T> {\n    fn x(&self) -> &T { &self.x }               // for every Point<T>\n}\n\nimpl Point<f32> {\n    fn distance_from_origin(&self) -> f32 {     // only for Point<f32>\n        (self.x.powi(2) + self.y.powi(2)).sqrt()\n    }\n}\n\nfn main() {\n    println!(\"{}\", largest(&[34, 50, 25, 100, 65]));\n    println!(\"{}\", largest(&['y', 'm', 'a', 'q']));\n    let p = Point { x: 3.0_f32, y: 4.0 };\n    println!(\"x = {}, distance = {}\", p.x(), p.distance_from_origin());\n}",
       "out": "100\ny\nx = 3, distance = 5\n"
     },
     {
@@ -15,8 +15,8 @@
       "lang": "rust",
       "kind": "run",
       "title": "A trait with a default method",
-      "sub": "Tweet implements only the required method and inherits summarize from the trait. Hidden lines print a summary.",
-      "code": "# fn main() {\npub trait Summary {\n    fn summarize_author(&self) -> String;          // required\n\n    fn summarize(&self) -> String {                // default implementation\n        format!(\"(Read more from {}...)\", self.summarize_author())\n    }\n}\n\npub struct Tweet {\n    pub username: String,\n    pub content: String,\n}\n\nimpl Summary for Tweet {\n    fn summarize_author(&self) -> String {\n        format!(\"@{}\", self.username)\n    }\n}\n# let tweet = Tweet { username: String::from(\"horse_ebooks\"), content: String::from(\"of course\") };\n# println!(\"{}\", tweet.summarize());\n# println!(\"{}\", tweet.content);\n# }",
+      "sub": "Tweet implements only the required method and inherits summarize from the trait. The main function prints a summary.",
+      "code": "pub trait Summary {\n    fn summarize_author(&self) -> String;          // required\n\n    fn summarize(&self) -> String {                // default implementation\n        format!(\"(Read more from {}...)\", self.summarize_author())\n    }\n}\n\npub struct Tweet {\n    pub username: String,\n    pub content: String,\n}\n\nimpl Summary for Tweet {\n    fn summarize_author(&self) -> String {\n        format!(\"@{}\", self.username)\n    }\n}\n\nfn main() {\n    let tweet = Tweet { username: String::from(\"horse_ebooks\"), content: String::from(\"of course\") };\n    println!(\"{}\", tweet.summarize());\n    println!(\"{}\", tweet.content);\n}",
       "out": "(Read more from @horse_ebooks...)\nof course\n"
     },
     {
@@ -24,8 +24,8 @@
       "lang": "rust",
       "kind": "run",
       "title": "Four ways to write a trait bound",
-      "sub": "impl Trait in argument position, a bound on a type parameter, a where clause, and impl Trait as a return type. Hidden lines supply Summary and Tweet from above and call each one.",
-      "code": "# use std::fmt::{Debug, Display};\n#\n# pub trait Summary {\n#     fn summarize_author(&self) -> String;\n#     fn summarize(&self) -> String {\n#         format!(\"(Read more from {}...)\", self.summarize_author())\n#     }\n# }\n#\n# pub struct Tweet {\n#     pub username: String,\n#     pub content: String,\n# }\n#\n# impl Summary for Tweet {\n#     fn summarize_author(&self) -> String {\n#         format!(\"@{}\", self.username)\n#     }\n# }\npub fn notify(item: &impl Summary) {}                     // shorthand\nfn notify_both<T: Summary + Display>(item: &T) {}          // bound on a type parameter, two traits\nfn some_function<T, U>(t: &T, u: &U) -> i32\nwhere\n    T: Display + Clone,\n    U: Clone + Debug,                                     // where clause, for long bounds\n{ 0 }\n\nfn returns_summarizable() -> impl Summary {                // returns one concrete type, unnamed\n    Tweet { username: \"horse_ebooks\".into(), content: \"of course\".into() }\n}\n# fn main() {\n#     let tweet = returns_summarizable();\n#     notify(&tweet);\n#     println!(\"{}\", tweet.summarize());\n#     println!(\"{}\", some_function(&\"a\", &1));\n# }",
+      "sub": "impl Trait in argument position, a bound on a type parameter, a where clause, and impl Trait as a return type. Summary and Tweet are repeated from above, and main calls each one.",
+      "code": "use std::fmt::{Debug, Display};\n\npub trait Summary {\n    fn summarize_author(&self) -> String;\n    fn summarize(&self) -> String {\n        format!(\"(Read more from {}...)\", self.summarize_author())\n    }\n}\n\npub struct Tweet {\n    pub username: String,\n    pub content: String,\n}\n\nimpl Summary for Tweet {\n    fn summarize_author(&self) -> String {\n        format!(\"@{}\", self.username)\n    }\n}\n\npub fn notify(item: &impl Summary) {}                     // shorthand\nfn notify_both<T: Summary + Display>(item: &T) {}          // bound on a type parameter, two traits\nfn some_function<T, U>(t: &T, u: &U) -> i32\nwhere\n    T: Display + Clone,\n    U: Clone + Debug,                                     // where clause, for long bounds\n{ 0 }\n\nfn returns_summarizable() -> impl Summary {                // returns one concrete type, unnamed\n    Tweet { username: \"horse_ebooks\".into(), content: \"of course\".into() }\n}\n\nfn main() {\n    let tweet = returns_summarizable();\n    notify(&tweet);\n    println!(\"{}\", tweet.summarize());\n    println!(\"{}\", some_function(&\"a\", &1));\n}",
       "out": "(Read more from @horse_ebooks...)\n0\n"
     },
     {
@@ -33,8 +33,8 @@
       "lang": "rust",
       "kind": "run",
       "title": "A function that returns a reference",
-      "sub": "The lifetime 'a says the result borrows from x or y. Hidden lines call it with two strings.",
-      "code": "fn longest<'a>(x: &'a str, y: &'a str) -> &'a str {\n    if x.len() > y.len() { x } else { y }\n}\n# fn main() {\n#     let a = String::from(\"long string is long\");\n#     println!(\"{}\", longest(a.as_str(), \"xyz\"));\n# }",
+      "sub": "The lifetime 'a says the result borrows from x or y. The main function calls it with two strings.",
+      "code": "fn longest<'a>(x: &'a str, y: &'a str) -> &'a str {\n    if x.len() > y.len() { x } else { y }\n}\n\nfn main() {\n    let a = String::from(\"long string is long\");\n    println!(\"{}\", longest(a.as_str(), \"xyz\"));\n}",
       "out": "long string is long\n"
     },
     {
@@ -43,8 +43,8 @@
       "kind": "error",
       "title": "Using the result after its source is dropped",
       "sub": "string2 dies at the end of the inner block while result may still point into it. This fails to compile on purpose with E0597.",
-      "code": "# fn main() {\nlet string1 = String::from(\"long string is long\");\nlet result;\n{\n    let string2 = String::from(\"xyz\");\n    result = longest(string1.as_str(), string2.as_str());\n}\nprintln!(\"The longest string is {result}\"); // error[E0597]\n# }\n#\n# fn longest<'a>(x: &'a str, y: &'a str) -> &'a str {\n#     if x.len() > y.len() { x } else { y }\n# }",
-      "out": "error[E0597]: `string2` does not live long enough\n --> src/main.rs:6:40\n  |\n5 |     let string2 = String::from(\"xyz\");\n  |         ------- binding `string2` declared here\n6 |     result = longest(string1.as_str(), string2.as_str());\n  |                                        ^^^^^^^ borrowed value does not live long enough\n7 | }\n  | - `string2` dropped here while still borrowed\n8 | println!(\"The longest string is {result}\"); // error[E0597]\n  |                                  ------ borrow later used here\n\nerror: aborting due to 1 previous error\n\nFor more information about this error, try `rustc --explain E0597`.\n"
+      "code": "fn main() {\n    let string1 = String::from(\"long string is long\");\n    let result;\n    {\n        let string2 = String::from(\"xyz\");\n        result = longest(string1.as_str(), string2.as_str());\n    }\n    println!(\"The longest string is {result}\"); // error[E0597]\n    }\n\n    fn longest<'a>(x: &'a str, y: &'a str) -> &'a str {\n        if x.len() > y.len() { x } else { y }\n}",
+      "out": "error[E0597]: `string2` does not live long enough\n --> src/main.rs:6:44\n  |\n5 |         let string2 = String::from(\"xyz\");\n  |             ------- binding `string2` declared here\n6 |         result = longest(string1.as_str(), string2.as_str());\n  |                                            ^^^^^^^ borrowed value does not live long enough\n7 |     }\n  |     - `string2` dropped here while still borrowed\n8 |     println!(\"The longest string is {result}\"); // error[E0597]\n  |                                      ------ borrow later used here\n\nerror: aborting due to 1 previous error\n\nFor more information about this error, try `rustc --explain E0597`.\n"
     }
   ],
   "quiz": [

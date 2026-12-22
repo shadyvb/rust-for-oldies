@@ -7,8 +7,8 @@
       "kind": "run",
       "title": "Spawning a thread with a move closure",
       "sub": "The closure takes ownership of v so the thread can outlive this scope; join waits for it to finish.",
-      "code": "# fn main() {\nuse std::thread;\n\nlet v = vec![1, 2, 3];\nlet handle = thread::spawn(move || {\n    println!(\"Here's a vector: {v:?}\");\n});\nhandle.join().unwrap(); // wait for it; returns the closure's result\n# }",
-      "out": "Here's a vector: [1, 2, 3]"
+      "code": "use std::thread;\n\nfn main() {\n    let v = vec![1, 2, 3];\n    let handle = thread::spawn(move || {\n        println!(\"Here's a vector: {v:?}\");\n    });\n    handle.join().unwrap(); // wait for it; returns the closure's result\n}",
+      "out": "Here's a vector: [1, 2, 3]\n"
     },
     {
       "i": 1,
@@ -16,8 +16,8 @@
       "kind": "run",
       "title": "Two producers, one channel",
       "sub": "Two threads each send one String; the for loop ends once both senders are dropped. The order of the two lines can change from run to run.",
-      "code": "# use std::thread;\n# fn main() {\nuse std::sync::mpsc;\n\nlet (tx, rx) = mpsc::channel();\nlet tx1 = tx.clone();                       // multiple producers, single consumer\nthread::spawn(move || tx1.send(String::from(\"hi\")).unwrap());\nthread::spawn(move || tx.send(String::from(\"there\")).unwrap());\n\nfor received in rx {                        // ends when every sender is dropped\n    println!(\"Got: {received}\");\n}\n# }",
-      "out": "Got: hi\nGot: there"
+      "code": "use std::thread;\nuse std::sync::mpsc;\n\nfn main() {\n    let (tx, rx) = mpsc::channel();\n    let tx1 = tx.clone();                       // multiple producers, single consumer\n    thread::spawn(move || tx1.send(String::from(\"hi\")).unwrap());\n    thread::spawn(move || tx.send(String::from(\"there\")).unwrap());\n\n    for received in rx {                        // ends when every sender is dropped\n        println!(\"Got: {received}\");\n    }\n}",
+      "out": "Got: hi\nGot: there\n"
     },
     {
       "i": 2,
@@ -25,8 +25,8 @@
       "kind": "run",
       "title": "A counter shared with Arc<Mutex<T>>",
       "sub": "Ten threads each lock the mutex and add one. Prints Result: 10.",
-      "code": "# use std::thread;\n# fn main() {\nuse std::sync::{Arc, Mutex};\n\nlet counter = Arc::new(Mutex::new(0));\nlet mut handles = vec![];\n\nfor _ in 0..10 {\n    let counter = Arc::clone(&counter);\n    handles.push(thread::spawn(move || {\n        let mut num = counter.lock().unwrap(); // MutexGuard: unlocks when dropped\n        *num += 1;\n    }));\n}\nfor handle in handles {\n    handle.join().unwrap();\n}\nprintln!(\"Result: {}\", *counter.lock().unwrap()); // 10\n# }",
-      "out": "Result: 10"
+      "code": "use std::thread;\nuse std::sync::{Arc, Mutex};\n\nfn main() {\n    let counter = Arc::new(Mutex::new(0));\n    let mut handles = vec![];\n\n    for _ in 0..10 {\n        let counter = Arc::clone(&counter);\n        handles.push(thread::spawn(move || {\n            let mut num = counter.lock().unwrap(); // MutexGuard: unlocks when dropped\n            *num += 1;\n        }));\n    }\n    for handle in handles {\n        handle.join().unwrap();\n    }\n    println!(\"Result: {}\", *counter.lock().unwrap()); // 10\n}",
+      "out": "Result: 10\n"
     }
   ],
   "quiz": [
