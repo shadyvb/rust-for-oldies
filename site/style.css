@@ -246,3 +246,7 @@ h2:hover .htools,h2 .htools:focus-within{opacity:1}
 .aimeta{margin:10px 0 0 clamp(0px,3vw,40px);color:var(--mute);font-size:14px;line-height:1.6}
 .aimeta button.mdcopy{min-height:0;padding:2px 10px;font-size:13.5px;border-radius:7px;vertical-align:baseline}
 @media (max-width:760px){.aimeta{margin-left:0}h2 .htools{display:flex;margin:8px 0 0}}
+.quiz .why{color:var(--mute)}
+.quiz .why.ok{color:var(--ink);border-left:3px solid var(--patina);padding-left:12px}
+.quiz .why.bad{color:var(--ink);border-left:3px solid var(--oxide);padding-left:12px}
+.quiz .why .reveal{min-height:0;padding:1px 9px;font-size:14px;border-radius:7px;vertical-align:baseline}

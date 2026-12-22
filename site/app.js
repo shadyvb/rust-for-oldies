@@ -97,14 +97,22 @@ function initPerm(sec){
 /* ---------- quiz ---------- */
 function initQuiz(host, n, Q){
   host.innerHTML = Q.map((q, i) => '<div class="quiz" data-q="' + i + '"><div><b>Question ' + (i + 1) + ' of ' + Q.length + ':</b> does this compile?</div><div class="qed"></div><div class="opts">' +
-    q.opts.map((o, j) => '<button data-j="' + j + '">' + esc(o) + '</button>').join("") + '</div><p class="why" aria-live="polite"></p></div>').join("");
+    q.opts.map((o, j) => '<button data-j="' + j + '">' + esc(o) + '</button>').join("") + '</div><p class="why" aria-live="polite">Pick an answer. A right answer turns green and explains why; a wrong one turns red and you can try again.</p></div>').join("");
   host.querySelectorAll(".quiz").forEach(box => {
     const i = +box.dataset.q, q = Q[i];
     editor($(".qed", box), q.code, {readOnly:"nocursor"});
-    const answer = j => {
-      const btn = $('[data-j="' + j + '"]', box), why = $(".why", box);
-      if(j === q.ok){ box.querySelectorAll(".opts button").forEach(b => b.disabled = true); btn.disabled = false; btn.className = "right"; why.textContent = q.why; store.set("q:" + n + ":" + i, j); }
-      else { btn.className = "wrong"; btn.disabled = true; why.textContent = "Not quite. Read it line by line and try again."; }
+    const why = $(".why", box);
+    const answer = (j, revealed) => {
+      const btn = $('[data-j="' + j + '"]', box);
+      if(j === q.ok){
+        box.querySelectorAll(".opts button").forEach(b => b.disabled = true); btn.disabled = false; btn.className = "right";
+        why.className = "why ok"; why.textContent = (revealed ? "The answer is “" + q.opts[q.ok] + "”. " : "Correct. ") + q.why;
+        if(!revealed) store.set("q:" + n + ":" + i, j);
+      } else {
+        btn.className = "wrong"; btn.disabled = true; why.className = "why bad";
+        why.innerHTML = "Not quite: it isn’t “" + esc(q.opts[j]) + "”. Read it line by line and try another answer, or <button type=\"button\" class=\"reveal\">show the answer</button>.";
+        $(".reveal", why).addEventListener("click", () => answer(q.ok, true));
+      }
     };
     box.querySelectorAll(".opts button").forEach(b => b.addEventListener("click", () => answer(+b.dataset.j)));
     if(store.get("q:" + n + ":" + i) === q.ok) answer(q.ok);
