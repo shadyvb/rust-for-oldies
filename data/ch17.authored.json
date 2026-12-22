@@ -44,7 +44,7 @@
       "title": "Collecting results with JoinSet",
       "sub": "Five tasks with different delays; join_next yields them in the order they finish, not the order they started.",
       "out": "4\n3\n2\n1\n0\n",
-      "code": "use std::time::Duration;\nuse tokio::time::sleep;\n\nasync fn fetch(id: u32, ms: u64) -> u32 {\n    sleep(Duration::from_millis(ms)).await;\n    id\n}\n\nuse tokio::task::JoinSet;\n\n#[tokio::main]\nasync fn main() {\n    let mut set = JoinSet::new();\n    for i in 0..5 {\n        set.spawn(fetch(i, 5 * (5 - i as u64)));\n    }\n    while let Some(res) = set.join_next().await {   // in the order they finish\n        println!(\"{}\", res.unwrap());\n    }\n}",
+      "code": "use std::time::Duration;\nuse tokio::task::JoinSet;\nuse tokio::time::sleep;\n\nasync fn fetch(id: u32, ms: u64) -> u32 {\n    sleep(Duration::from_millis(ms)).await;\n    id\n}\n\n#[tokio::main]\nasync fn main() {\n    let mut set = JoinSet::new();\n    for i in 0..5 {\n        set.spawn(fetch(i, 5 * (5 - i as u64)));\n    }\n    while let Some(res) = set.join_next().await {   // in the order they finish\n        println!(\"{}\", res.unwrap());\n    }\n}",
       "crates": [
         "tokio"
       ]
