@@ -2,7 +2,7 @@
 """Build site/data/chNN.json from src/chNN.md (exported book text) + data/chNN.authored.json.
 Usage: python3 -I build.py /home/user/book
 """
-import json, re, subprocess, sys, html, pathlib
+import hashlib, json, re, subprocess, sys, html, pathlib
 
 ROOT = pathlib.Path(sys.argv[1])
 SRC, AUTH, OUT = ROOT / "src", ROOT / "data", ROOT / "site" / "data"
@@ -256,7 +256,7 @@ def write_llms():
            "Each chapter below is plain Markdown. Every section and code sample in it carries a link to the same spot on the interactive site.",
            f"The whole book in one file: {BASE}llms-full.txt", "", "## Chapters", ""]
     for n, d in chapters:
-        desc = re.sub('<[^>]+>', '', html.unescape(d['lede'])) or "How the book is organised, what each chapter covers, and how to use it with Rustlings."
+        desc = html.unescape(re.sub('<[^>]+>', '', d['lede'])) or "How the book is organised, what each chapter covers, and how to use it with Rustlings."
         if len(desc) > 200: desc = desc[:197].rsplit(" ", 1)[0] + "…"
         idx.append(f"- [{('How to read this' if not n else str(n) + '. ' + d['short'])}]({BASE}md/ch{n:02d}.md): {desc}")
     (ROOT / "site" / "llms.txt").write_text("\n".join(idx) + "\n")
@@ -272,3 +272,9 @@ if __name__ == "__main__":
         print(n, len(d["blocks"]), len(d["toc"]), len(d["html"]))
     print("blocks", total)
     write_llms()
+    # version the script and stylesheet URLs so a deploy shows at once
+    site = ROOT / "site"; v = hashlib.sha1((site / "app.js").read_bytes() + (site / "style.css").read_bytes()).hexdigest()[:8]
+    ix = (site / "index.html").read_text()
+    ix = re.sub(r'src="app\.js(\?v=\w+)?"', f'src="app.js?v={v}"', ix)
+    ix = re.sub(r'href="style\.css(\?v=\w+)?"', f'href="style.css?v={v}"', ix)
+    (site / "index.html").write_text(ix)
