@@ -12,7 +12,7 @@ SHORT = ["How to read this", "Getting started", "Guessing game", "Common concept
          "Enums and matching", "Packages and modules", "Collections", "Error handling",
          "Generics, traits, lifetimes", "Tests", "CLI project", "Iterators and closures",
          "Cargo and crates.io", "Smart pointers", "Concurrency", "Async", "OOP features", "Patterns",
-         "Advanced features", "Web server"]
+         "Advanced features", "Web server", "Best practices"]
 
 ICONS = {
     "gotcha": '<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 2.8L18 16.6H2z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><path d="M10 8v4" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/><circle cx="10" cy="14.4" r="1.05" fill="currentColor"/></svg>',
@@ -248,9 +248,9 @@ def write_md(n, d, md_split):
     return text
 
 def write_llms():
-    chapters = [(n, json.loads((OUT / f"ch{n:02d}.json").read_text())) for n in range(22)]
+    chapters = [(n, json.loads((OUT / f"ch{n:02d}.json").read_text())) for n in range(23)]
     idx = ["# Rust for PHP and JS engineers", "",
-           "> The official Rust Book, chapter for chapter, at about a quarter of the length, for engineers who already know PHP or JavaScript. "
+           "> The official Rust Book, chapter for chapter, at about a quarter of the length, plus a closing chapter on best practices, for engineers who already know PHP or JavaScript. "
            "Each chapter has PHP and JS comparisons, gotchas, runnable samples, a short quiz and an exercise.", "",
            f"Interactive site: {BASE}", "",
            "Each chapter below is plain Markdown. Every section and code sample in it carries a link to the same spot on the interactive site.",
@@ -266,7 +266,7 @@ def write_llms():
 
 if __name__ == "__main__":
     total = 0
-    for n in range(22):
+    for n in range(23):
         d = build(n)
         total += len(d["blocks"])
         print(n, len(d["blocks"]), len(d["toc"]), len(d["html"]))

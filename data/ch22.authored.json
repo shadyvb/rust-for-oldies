@@ -1,0 +1,125 @@
+{
+ "n": 22,
+ "blocks": [
+  {
+   "i": 0,
+   "lang": "toml",
+   "kind": "static",
+   "title": "A release profile tuned for speed",
+   "sub": "Settings to try one at a time and benchmark; the defaults are already optimised.",
+   "code": "[profile.release]\nlto = \"fat\"                 # whole-program optimisation; slower builds\ncodegen-units = 1           # more optimisation, less parallel compiling\npanic = \"abort\"             # smaller and a little faster; no unwinding on panic\ndebug = \"line-tables-only\"  # keeps file and line names for profilers",
+   "out": ""
+  },
+  {
+   "i": 1,
+   "lang": "sh",
+   "kind": "static",
+   "title": "Profiling and benchmarking commands",
+   "sub": "cargo flamegraph samples a release build; cargo bench runs Criterion benchmarks.",
+   "code": "cargo install flamegraph\ncargo flamegraph --bin myapp -- input.json   # writes flamegraph.svg\n\ncargo add --dev criterion                    # then add benches/*.rs with harness = false\ncargo bench",
+   "out": ""
+  },
+  {
+   "i": 2,
+   "lang": "rust",
+   "kind": "run",
+   "title": "Borrowing, Cow and with_capacity",
+   "sub": "The functions borrow their input, normalize allocates only for the input with a tab, and the Vec allocates once.",
+   "code": "use std::borrow::Cow;\n\n// &str accepts literals and Strings; &[u32] accepts Vecs and arrays.\nfn shout(s: &str) -> String {\n    s.to_uppercase()\n}\n\nfn total(prices: &[u32]) -> u32 {\n    prices.iter().sum()\n}\n\n// Allocates only when the input has a tab to replace.\nfn normalize(s: &str) -> Cow<'_, str> {\n    if s.contains('\\t') {\n        Cow::Owned(s.replace('\\t', \" \"))\n    } else {\n        Cow::Borrowed(s)\n    }\n}\n\nfn main() {\n    let owned = String::from(\"hello\");\n    println!(\"{} {}\", shout(\"hi\"), shout(&owned));\n\n    let cart = vec![3, 4];\n    println!(\"{}\", total(&cart) + total(&[5]));\n\n    for input in [\"no tabs here\", \"one\\ttab\"] {\n        match normalize(input) {\n            Cow::Borrowed(s) => println!(\"borrowed: {s}\"),\n            Cow::Owned(s) => println!(\"allocated: {s}\"),\n        }\n    }\n\n    let mut names = Vec::with_capacity(3); // one allocation up front\n    names.extend([\"ann\", \"bo\", \"cy\"]);\n    println!(\"len {} capacity {}\", names.len(), names.capacity());\n}",
+   "out": "HI HELLO\n12\nborrowed: no tabs here\nallocated: one tab\nlen 3 capacity 3\n"
+  },
+  {
+   "i": 3,
+   "lang": "rust",
+   "kind": "run",
+   "title": "An index loop, an iterator and a reused buffer",
+   "sub": "Both counts agree; extend fills an existing Vec and one String is reused for every line.",
+   "code": "fn main() {\n    let words = [\"apple\", \"kiwi\", \"banana\", \"fig\"];\n\n    // The PHP for ($i = 0; ...) habit: works, but indexes every word.\n    let mut long = 0;\n    for i in 0..words.len() {\n        if words[i].len() > 3 {\n            long += 1;\n        }\n    }\n\n    // The same count with an iterator: no indexes, no temporary Vec.\n    let long2 = words.iter().filter(|w| w.len() > 3).count();\n    println!(\"{long} {long2}\");\n\n    // Add to an existing Vec instead of collect() then append().\n    let mut lengths: Vec<usize> = Vec::new();\n    lengths.extend(words.iter().map(|w| w.len()));\n    println!(\"{lengths:?}\");\n\n    // One buffer reused across the loop; clear() keeps its capacity.\n    let mut line = String::new();\n    for w in &words {\n        line.clear();\n        line.push_str(w);\n        line.push('!');\n        println!(\"{line}\");\n    }\n}",
+   "out": "3 3\n[5, 4, 6, 3]\napple!\nkiwi!\nbanana!\nfig!\n"
+  },
+  {
+   "i": 4,
+   "lang": "rust",
+   "kind": "run",
+   "title": "Buffered, locked output",
+   "sub": "Five lines go through one stdout lock and one buffer, then flush reports any write error.",
+   "code": "use std::io::{self, BufWriter, Write};\n\nfn main() -> io::Result<()> {\n    let stdout = io::stdout();\n    let mut out = BufWriter::new(stdout.lock()); // lock once, buffer the writes\n\n    for i in 1..=5 {\n        writeln!(out, \"line {i}\")?; // formats straight into the buffer\n    }\n\n    out.flush()?; // report write errors instead of losing them on drop\n    Ok(())\n}",
+   "out": "line 1\nline 2\nline 3\nline 4\nline 5\n"
+  },
+  {
+   "i": 5,
+   "lang": "rust",
+   "kind": "run",
+   "title": "A Port newtype and an Order enum",
+   "sub": "Parsing checks the port once; the enum makes a paid order without a receipt impossible to write.",
+   "code": "use std::str::FromStr;\n\n#[derive(Debug, Clone, Copy, PartialEq)]\nstruct Port(u16); // the field is private outside its module\n\n#[derive(Debug)]\nenum PortError {\n    NotANumber,\n    Zero,\n}\n\nimpl FromStr for Port {\n    type Err = PortError;\n\n    fn from_str(s: &str) -> Result<Self, Self::Err> {\n        let n: u16 = s.parse().map_err(|_| PortError::NotANumber)?;\n        if n == 0 {\n            return Err(PortError::Zero);\n        }\n        Ok(Port(n))\n    }\n}\n\n// A paid order always has a receipt; a failed one always has a reason.\nenum Order {\n    Pending,\n    Paid { receipt: String },\n    Failed { reason: String },\n}\n\nfn describe(order: &Order) -> String {\n    match order {\n        Order::Pending => \"waiting for payment\".to_string(),\n        Order::Paid { receipt } => format!(\"paid, receipt {receipt}\"),\n        Order::Failed { reason } => format!(\"failed: {reason}\"),\n    }\n}\n\nfn connect(port: Port) {\n    // No need to check again: a Port is never 0.\n    println!(\"connecting on {}\", port.0);\n}\n\nfn main() {\n    for input in [\"8080\", \"0\", \"http\"] {\n        match input.parse::<Port>() {\n            Ok(port) => connect(port),\n            Err(e) => println!(\"{input}: {e:?}\"),\n        }\n    }\n\n    let orders = [\n        Order::Pending,\n        Order::Paid { receipt: \"R-1\".to_string() },\n        Order::Failed { reason: \"card declined\".to_string() },\n    ];\n    for order in &orders {\n        println!(\"{}\", describe(order));\n    }\n}",
+   "out": "connecting on 8080\n0: Zero\nhttp: NotANumber\nwaiting for payment\npaid, receipt R-1\nfailed: card declined\n"
+  },
+  {
+   "i": 6,
+   "lang": "rust",
+   "kind": "run",
+   "title": "A RefCell borrow error at run time",
+   "sub": "This compiles but panics on purpose: borrow_mut runs while a read borrow is still alive.",
+   "code": "use std::cell::RefCell;\nuse std::rc::Rc;\n\nfn main() {\n    let cart = Rc::new(RefCell::new(vec![10, 20]));\n    let shared = Rc::clone(&cart);\n\n    let items = cart.borrow(); // a read borrow, checked at run time\n    println!(\"items: {items:?}\");\n    shared.borrow_mut().push(30); // a write while the read is alive: panic\n    println!(\"never reached\");\n}",
+   "out": "items: [10, 20]\n\nthread 'main' panicked at src/main.rs:10:12:\nRefCell already borrowed\nnote: run with `RUST_BACKTRACE=1` environment variable to display a backtrace\n"
+  },
+  {
+   "i": 7,
+   "lang": "toml",
+   "kind": "static",
+   "title": "Lints configured in Cargo.toml",
+   "sub": "The pedantic group as warnings with one lint switched off, and unsafe code forbidden.",
+   "code": "[lints.rust]\nunsafe_code = \"forbid\"\n\n[lints.clippy]\npedantic = { level = \"warn\", priority = -1 }\nmust_use_candidate = \"allow\"        # an example of turning one off",
+   "out": ""
+  },
+  {
+   "i": 8,
+   "lang": "sh",
+   "kind": "static",
+   "title": "Quality checks for CI",
+   "sub": "Formatting, lints, dependency policy, advisories and Miri, one command each.",
+   "code": "cargo fmt --all -- --check                               # formatting, in CI\ncargo clippy --all-targets -- -D warnings                # lints, warnings fail CI\ncargo deny check                                         # licences, bans, advisories\ncargo audit                                              # known vulnerabilities (RustSec)\ncargo +nightly miri test                                 # undefined behaviour in unsafe code",
+   "out": ""
+  }
+ ],
+ "quiz": [
+  {
+   "code": "fn shout(s: &String) -> usize {\n    s.len()\n}\nprintln!(\"{}\", shout(\"hi\"));",
+   "opts": [
+    "Yes, and it prints 2",
+    "No: E0308, mismatched types: expected `&String`, found `&str`",
+    "No: E0382, use of moved value"
+   ],
+   "ok": 1,
+   "why": "A string literal is a &str, and a &String parameter won't take one. Take &str instead: it accepts literals and borrowed Strings alike."
+  },
+  {
+   "code": "use std::cell::RefCell;\nlet v = RefCell::new(vec![1]);\nlet r = v.borrow();\nv.borrow_mut().push(2);\nprintln!(\"{r:?}\");",
+   "opts": [
+    "Yes, and it prints [1, 2]",
+    "No: E0502, cannot borrow `v` as mutable because it is also borrowed as immutable",
+    "Yes, it compiles, but it panics at run time"
+   ],
+   "ok": 2,
+   "why": "borrow and borrow_mut both take &self, so the compiler sees nothing wrong. RefCell checks the rule at run time and panics because the read borrow r is still alive."
+  }
+ ],
+ "exercise": {
+  "title": "Exercise 22.1: borrow, parse and allocate less",
+  "intro": "Make three functions and a type more idiomatic: borrow slices, parse into a checked type, and allocate only when needed.",
+  "tasks": [
+   "longest borrows a slice and returns a borrowed &str",
+   "Percent can only be made through TryFrom<u8>, which rejects values over 100",
+   "normalize returns Cow, borrowing when the input has no tabs"
+  ],
+  "starter": "use std::borrow::Cow;\nuse std::convert::TryFrom;\n\n// Task 1: take &[String] and return Option<&str>, the longest word,\n// without cloning. None for an empty slice.\npub fn longest(words: &Vec<String>) -> String {\n    let mut best = String::new();\n    for w in words.iter() {\n        if w.len() > best.len() {\n            best = w.clone();\n        }\n    }\n    best\n}\n\n#[derive(Debug, PartialEq)]\npub struct Percent(u8);\n\nimpl Percent {\n    pub fn value(&self) -> u8 {\n        self.0\n    }\n}\n\n// Task 2: implement TryFrom<u8> for Percent. Values 0 to 100 are Ok,\n// anything above is Err(String) with a short message.\n\n// Task 3: return Cow<'_, str>: the input borrowed when it has no tabs,\n// an owned String with each tab replaced by a space otherwise.\npub fn normalize(s: &str) -> String {\n    s.replace('\\t', \" \")\n}\n",
+  "tests": "\n#[cfg(test)]\nmod tests {\n    use super::*;\n\n    #[test]\n    fn task_1_longest_borrows() {\n        let words = [\"fig\".to_string(), \"banana\".to_string(), \"kiwi\".to_string()];\n        assert_eq!(longest(&words), Some(\"banana\"));\n        let v: Vec<String> = vec![\"a\".to_string()];\n        assert_eq!(longest(&v), Some(\"a\"));\n        assert_eq!(longest(&[]), None);\n    }\n\n    #[test]\n    fn task_2_percent_try_from() {\n        assert_eq!(Percent::try_from(42).unwrap().value(), 42);\n        assert_eq!(Percent::try_from(100).unwrap().value(), 100);\n        assert!(Percent::try_from(101).is_err());\n    }\n\n    #[test]\n    fn task_3_normalize_cow() {\n        assert!(matches!(normalize(\"no tabs\"), Cow::Borrowed(\"no tabs\")));\n        let out = normalize(\"a\\tb\");\n        assert!(matches!(out, Cow::Owned(_)));\n        assert_eq!(out, \"a b\");\n    }\n}\n",
+  "solution": "use std::borrow::Cow;\nuse std::convert::TryFrom;\n\npub fn longest(words: &[String]) -> Option<&str> {\n    words.iter().map(String::as_str).max_by_key(|w| w.len())\n}\n\n#[derive(Debug, PartialEq)]\npub struct Percent(u8);\n\nimpl Percent {\n    pub fn value(&self) -> u8 {\n        self.0\n    }\n}\n\nimpl TryFrom<u8> for Percent {\n    type Error = String;\n\n    fn try_from(n: u8) -> Result<Self, Self::Error> {\n        if n > 100 {\n            Err(format!(\"{n} is over 100\"))\n        } else {\n            Ok(Percent(n))\n        }\n    }\n}\n\npub fn normalize(s: &str) -> Cow<'_, str> {\n    if s.contains('\\t') {\n        Cow::Owned(s.replace('\\t', \" \"))\n    } else {\n        Cow::Borrowed(s)\n    }\n}\n",
+  "hints": [
+   "Task 1: change the signature to fn longest(words: &[String]) -> Option<&str>. words.iter().map(String::as_str) gives &str items; max_by_key picks the longest.",
+   "Task 2: impl TryFrom<u8> for Percent needs type Error = String; and fn try_from(n: u8) -> Result<Self, Self::Error>.",
+   "Task 3: check s.contains('\\t') first; return Cow::Borrowed(s) when there is nothing to change and Cow::Owned(...) when there is."
+  ]
+ }
+}

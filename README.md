@@ -1,6 +1,6 @@
 # Rust for PHP and JS engineers
 
-A condensed, interactive version of the official Rust Book for engineers who already know PHP or JavaScript well: same 21 chapters at about a quarter of the length, with PHP / JS comparisons, gotchas, runnable code samples, a "does it compile?" quiz and an exercise with hidden tests in every chapter.
+A condensed, interactive version of the official Rust Book for engineers who already know PHP or JavaScript well: the same 21 chapters at about a quarter of the length plus a closing chapter on best practices, with PHP / JS comparisons, gotchas, runnable code samples, a "does it compile?" quiz and an exercise with hidden tests in every chapter.
 
 ## Layout
 

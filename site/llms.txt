@@ -1,6 +1,6 @@
 # Rust for PHP and JS engineers
 
-> The official Rust Book, chapter for chapter, at about a quarter of the length, for engineers who already know PHP or JavaScript. Each chapter has PHP and JS comparisons, gotchas, runnable samples, a short quiz and an exercise.
+> The official Rust Book, chapter for chapter, at about a quarter of the length, plus a closing chapter on best practices, for engineers who already know PHP or JavaScript. Each chapter has PHP and JS comparisons, gotchas, runnable samples, a short quiz and an exercise.
 
 Interactive site: https://shadyvb.github.io/rust-for-oldies/
 
@@ -31,3 +31,4 @@ The whole book in one file: https://shadyvb.github.io/rust-for-oldies/llms-full.
 - [19. Patterns](https://shadyvb.github.io/rust-for-oldies/md/ch19.md): You’ve used patterns since chapter 2. This chapter is a reference card for where they can appear and every form they take, closer to PHP’s list destructuring than to switch, but far more capable.
 - [20. Advanced features](https://shadyvb.github.io/rust-for-oldies/md/ch20.md): This chapter collects features you’ll read in other people’s code more often than you’ll write: unsafe, associated types and operator overloading, type aliases and the never type, function…
 - [21. Web server](https://shadyvb.github.io/rust-for-oldies/md/ch21.md): The Book’s last project is an HTTP server built from the standard library alone: a TCP listener, a hand-made thread pool and graceful shutdown. It pulls together ownership, closures, trait…
+- [22. Best practices](https://shadyvb.github.io/rust-for-oldies/md/ch22.md): This chapter isn’t in the official Book. It collects what experienced Rust developers do by habit: how to find and fix slow code, which idioms make code easier to change, and which PHP and JS…

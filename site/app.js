@@ -1,10 +1,10 @@
 {
 const API = "https://play.rust-lang.org/execute";
-const COUNT = 21;
+const COUNT = 22;
 const SHORT = ["How to read this", "Getting started", "Guessing game", "Common concepts", "Ownership", "Structs",
   "Enums and matching", "Packages and modules", "Collections", "Error handling", "Generics, traits, lifetimes", "Tests",
   "CLI project", "Iterators and closures", "Cargo and crates.io", "Smart pointers", "Concurrency", "Async", "OOP features",
-  "Patterns", "Advanced features", "Web server"];
+  "Patterns", "Advanced features", "Web server", "Best practices"];
 const $ = (s, r = document) => r.querySelector(s);
 const esc = s => String(s).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"})[c]);
 const store = {
@@ -223,8 +223,8 @@ function opening(d){
   const n = d.n;
   if(!n){
     return '<div class="opening"><h1>Rust for PHP and JS engineers</h1>' +
-      '<p class="lede">The official Rust Book, chapter for chapter, at about a quarter of the length. It keeps only what’s new to engineers who already know PHP or JavaScript well, and every chapter has code you can run, a short quiz and an exercise.</p>' +
-      '<p class="meta">21 chapters, 57 runnable samples, 42 quiz questions and 21 exercises.</p>' +
+      '<p class="lede">The official Rust Book, chapter for chapter, at about a quarter of the length, plus a closing chapter on best practices. It keeps only what’s new to engineers who already know PHP or JavaScript well, and every chapter has code you can run, a short quiz and an exercise.</p>' +
+      '<p class="meta">22 chapters, 62 runnable samples, 44 quiz questions and 22 exercises.</p>' +
       '<div class="btnrow"><a class="btn go" href="#ch-1">Start with chapter 1</a></div>' +
       '<p class="aimeta">For AI agents: <a href="llms.txt">llms.txt</a> lists every chapter as Markdown, and <a href="llms-full.txt">llms-full.txt</a> is the whole book in one file. Every section has a link button and an Ask Claude button.</p></div>' +
       '<h2 id="chapters">Chapters</h2><ol class="chlist">' + SHORT.slice(1).map((s, i) => '<li><a href="#ch-' + (i + 1) + '"><span class="num">' + (i + 1) + '</span><span>' + esc(s) + '</span></a></li>').join("") + '</ol>';
@@ -282,7 +282,7 @@ async function route(){
   if(routeNum() !== n) return;
   document.title = (n ? n + ". " + SHORT[n] + " · " : "") + "Rust for PHP and JS engineers";
   main.innerHTML = opening(d) + d.html + footer(d);
-  $("#credit").innerHTML = (d.official ? 'Condensed from <a href="' + esc(d.official) + '">The Rust Programming Language, chapter ' + n + '</a>' : 'Condensed from <a href="https://doc.rust-lang.org/stable/book/">The Rust Programming Language</a>') +
+  $("#credit").innerHTML = (n > 21 ? 'Not a chapter of the official Book: drawn from the <a href="https://nnethercote.github.io/perf-book/">Rust Performance Book</a>, the <a href="https://rust-lang.github.io/api-guidelines/">Rust API Guidelines</a> and <a href="https://rust-unofficial.github.io/patterns/">Rust Design Patterns</a>, with sources listed at the end' : d.official ? 'Condensed from <a href="' + esc(d.official) + '">The Rust Programming Language, chapter ' + n + '</a>' : 'Condensed from <a href="https://doc.rust-lang.org/stable/book/">The Rust Programming Language</a>') +
     ' (MIT or Apache-2.0). Not affiliated with or endorsed by the Rust Foundation. Code runs on the public <a href="https://play.rust-lang.org/">Rust Playground</a>. Exercises and quizzes are original to this site. Plain text for AI agents: <a href="llms.txt">llms.txt</a>.';
   main.querySelectorAll(".play[data-b]").forEach(el => { const i = +el.dataset.b; initBlock(el, d.blocks[i], n + ":" + i); });
   const perm = $('[data-widget=perm]', main); if(perm) initPerm(perm);
