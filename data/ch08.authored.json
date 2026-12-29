@@ -15,9 +15,9 @@
       "lang": "rust",
       "kind": "run",
       "title": "Bytes versus characters in a UTF-8 string",
-      "sub": "The same Cyrillic string measured in bytes and in characters, plus a byte-range slice. The last line prints the results.",
-      "code": "fn main() {\n    let hello = \"Здравствуйте\";\n    hello.len();            // 24: bytes, like PHP strlen()\n    hello.chars().count();  // 12: Unicode scalar values, like mb_strlen()\n    &hello[0..4];           // \"Зд\": a byte range; panics if it splits a character\n    for c in hello.chars() {}\n\n    println!(\"len = {}, chars = {}, first 4 bytes = {}\", hello.len(), hello.chars().count(), &hello[0..4]);\n}",
-      "out": "len = 24, chars = 12, first 4 bytes = Зд\n"
+      "sub": "The same Cyrillic string measured in bytes and in characters, plus a byte-range slice. Each line prints its result.",
+      "code": "fn main() {\n    let hello = \"Здравствуйте\";\n    println!(\"{}\", hello.len());           // 24: bytes, like PHP strlen()\n    println!(\"{}\", hello.chars().count()); // 12: Unicode scalar values, like mb_strlen()\n    println!(\"{}\", &hello[0..4]);          // \"Зд\": a byte range; panics if it splits a character\n    for c in hello.chars() {}\n}",
+      "out": "24\n12\nЗд\n"
     },
     {
       "i": 2,
